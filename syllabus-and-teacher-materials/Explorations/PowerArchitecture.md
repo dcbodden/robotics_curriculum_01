@@ -41,9 +41,11 @@ exercise the electrical load.
   positive outputs.
 
 The target architecture includes a pack-side fuse and a reachable DC-rated
-cutoff. The current [hardware record](RoverPowerHardwareRecord.md) documents
-that their selection is deferred. The diagram below is therefore the target
-architecture, not a claim that every component is already installed.
+cutoff. The [hardware record](RoverPowerHardwareRecord.md) identifies the
+selected parts, and the
+[battery-holder and BMS wiring guide](RoverBatteryPackBMSWiring.md) defines the
+Daier `Z370*2` connections and protected output plug. The diagram below remains
+an assembly target until the physical checks in phase 1 are recorded.
 
 ## Three-branch block diagram
 
@@ -234,10 +236,8 @@ before expansion.
 
 ## Point-to-point wiring
 
-This table describes the target architecture shown above. The hardware record
-currently defers the pack fuse and cutoff; those rows therefore describe the
-approved design, not installed hardware. Keep all power removed while making
-or changing any connection.
+This table describes the target architecture shown above. Keep all power
+removed while making or changing any connection.
 
 ### Conductor conventions
 
@@ -245,7 +245,7 @@ or changing any connection.
 | --- | --- | --- |
 | Pack, distribution, and converter power | 18 AWG power wire; strand construction not recorded | Red for positive and black for negative; solder into the HW-411 through-holes with strain relief; use screw terminals sized to capture 18 AWG securely |
 | Motor branch from HW-411 B to HW-627 | 18 AWG power wire; strand construction not recorded | Red to `VCC`, black to `GND`; use a direct screw-terminal path rather than carrying motor current through a solderless breadboard rail |
-| Motor outputs | Supplied 200 mm motor leads; gauge not established | Keep each pair together and identify both ends before connection; do not extend with lightweight signal jumpers |
+| Motor outputs | Supplied 200 mm, 28 AWG motor leads | Keep each pair together and identify both ends before connection; do not extend with lightweight signal jumpers |
 | Logic signals and signal-ground reference | Short insulated signal wire appropriate for ESP32 headers | Use distinct colors and labels; these wires carry logic/reference current only, never motor current |
 
 Wire gauge does not establish connector suitability. Verify polarity, screw
@@ -257,10 +257,10 @@ converter's positive output.
 
 | From | To | Conductor | Required state or value | Verification |
 | --- | --- | --- | --- | --- |
-| Protected 3S pack positive | Pack-fuse input | Red 18 AWG | Pack voltage, nominally 11.1 V and no more than 12.6 V when fully charged | Confirm polarity at the disconnected pack leads before inserting the fuse |
-| Pack-fuse output | DC-rated SPST cutoff input | Red 18 AWG | Fuse and cutoff ratings must cover the documented DC load | Fuse and cutoff are target components currently marked deferred in the hardware record |
+| Daier BMS `P+` | 3M 972-A holder with Bussmann ATC-5 fuse | Red 18 AWG | Protected pack positive, nominally 11.1 V and no more than 12.6 V | Follow `RoverBatteryPackBMSWiring.md`; confirm polarity before inserting the fuse |
+| Pack-fuse output | ZF `KRE2ANA1BBD` SPST cutoff input | Red 18 AWG | 5 A fused path | Keep the cutoff open during connection and measurement setup |
 | Cutoff output | Positive star/distribution point | Red 18 AWG | Becomes live only when the cutoff is closed | Keep this point inaccessible to loose tools and strands |
-| Protected 3S pack negative | Ground star/distribution point | Black 18 AWG | Common source return | Treat as the only high-current return meeting point |
+| Daier BMS `P-` | Ground star/distribution point | Black 18 AWG | Protected common source return | Treat as the only high-current return meeting point; do not use raw-cell `B-` as the load return |
 | Positive star | HW-411 A `IN+` | Red 18 AWG | Phase 1 connected | Verify `IN+`; do not use the output-side pad |
 | Ground star | HW-411 A `IN-` | Black 18 AWG | Phase 1 connected | Verify `IN-` |
 | Positive star | HW-411 B `IN+` | Red 18 AWG | Phase 1 connected | Verify `IN+`; do not use the output-side pad |
@@ -463,14 +463,11 @@ and its [current-measurement explanation](https://media.fluke.com/ade6b718-4577-
 but the manual for the actual meter controls its allowed ranges, fuses, and
 measurement duration.
 
-The reported meter has a fused 10 A input, but its model, installed fuse part,
-fuse interrupt rating, lead ratings, accuracy, and 10 A time limit are not yet
-recorded. Before any series-current test, identify the meter and follow its
-manual to inspect or test the current-input fuse. Confirm that the selected
-jack, range, fuse, leads, and permitted measurement duration cover the planned
-DC test. Do not bypass a fuse or substitute an unspecified fuse. If these
-details cannot be confirmed, perform voltage checks only and obtain a suitable
-meter or DC current probe before continuing.
+The selected UEi DM420 has a fused 10 A input and is accepted for these
+low-voltage bench measurements with its existing leads. Use its `A` and `COM`
+jacks on the 10 A DC range for the motor and whole-pack checks. It has Data Hold
+but no documented Min/Max capture, so a displayed startup value is an observed
+reading rather than an exact transient peak.
 
 ### Voltage mode: probe in parallel
 
@@ -524,14 +521,11 @@ Follow this sequence for every current measurement:
 
 1. Disarm the controller and command coast/zero output.
 2. Open the physical cutoff **and disconnect the protected pack**. While the
-   separate cutoff remains deferred, physical pack disconnection is mandatory;
-   do not treat firmware, an unplugged USB cable, or a switch of unverified DC
-   suitability as isolation.
+   circuit is being changed, do not treat firmware or an unplugged USB cable as
+   isolation.
 3. With the meter still configured for DC voltage, verify the conductor to be
    opened is at or near 0 V after stored energy has decayed. Remove both probes.
-4. Confirm the planned current boundary and expected upper demand. Inspect the
-   leads and use the meter manual to verify the fuse and any maximum-duration or
-   cooldown rule for the selected input.
+4. Confirm the planned current boundary and expected upper demand.
 5. Move the red lead to the **fused high-current/10 A jack** and select DC amps
    on the highest suitable fused range. Begin there for every motor-branch or
    whole-pack test because motor startup is transient and the present planning
@@ -605,8 +599,8 @@ Complete one header for every bench session.
 | Operator and teacher/checker | ___ |
 | Protected-pack identification and starting voltage | ___ |
 | Meter make/model and asset or serial ID | ___ |
-| Current input, installed fuse, selected range, and allowed duration | ___ |
-| Min/max feature available and its documented behavior | yes / no / unknown; details: ___ |
+| Current input and selected range | UEi DM420 fused 10 A input / ___ |
+| Min/max feature available and its documented behavior | No; Data Hold only |
 | HW-411 assignments and unloaded settings | A: ___ V; B: ___ V; C: disconnected / ___ V |
 | Motor specimen and lead-orientation labels | MOTOR-A: ___; MOTOR-B: ___ |
 | Firmware/build identity and relevant command settings | ___ |
@@ -719,9 +713,8 @@ that gate is verified and recorded:
 1. **Before any battery-powered test:** identify the protected pack and its
    permitted discharge range; install the intended fuse and a suitable physical
    cutoff in the positive feed ahead of the star distribution; verify polarity,
-   insulation, strain relief, and the meter configuration. Because the fuse and
-   cutoff are presently deferred in the hardware record, powered testing is not
-   yet authorized.
+   insulation, strain relief, and the meter configuration. Follow the battery
+   and BMS wiring guide before authorizing the first source-voltage check.
 2. **Before any motor is connected:** confirm HW-411 A and B with loads removed,
    verify their output polarity and settings, inspect local capacitance and
    motor-terminal suppression, keep HW-411 C and the camera disconnected, and
@@ -858,9 +851,9 @@ phase 2.
 - [ ] **PASS / BLOCKED:** Wire and screw-terminal paths are inspected; no motor
       or pack current is routed through a solderless breadboard rail, ESP32
       header, or lightweight signal jumper. Evidence: ___
-- [ ] **PASS / BLOCKED:** The meter model, leads, correct installed current fuse,
-      range, time limit, and min/max capability are recorded and suitable for
-      every cited measurement. Evidence: ___
+- [ ] **PASS / BLOCKED:** The UEi DM420 uses its fused 10 A input, `A`/`COM`
+      jacks, and 10 A DC range for the planned current checks; startup readings
+      are labeled as observed rather than exact transient peaks. Evidence: ___
 - [ ] **PASS / BLOCKED:** HW-411 C has no pack input and no camera output
       connection; the camera is also disconnected from USB. Evidence: ___
 

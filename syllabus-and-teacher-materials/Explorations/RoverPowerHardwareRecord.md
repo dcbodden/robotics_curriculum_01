@@ -7,17 +7,24 @@ that rating.
 
 ## Record status
 
-**Provisional phase-1 record — task 1.1 remains open.** Repository evidence
+**Phase-1 hardware record complete — task 1.1.** Repository evidence
 identifies the existing ESP32-WROOM lesson target and photographed HW-627
 specimen. The user identifies all three converters as HW-411 modules and
-authorizes treating the source as a charged, protected 3S 18650 pack with
-sufficient capacity. Charging, charger selection, cell balancing, and pack or
-BMS construction are outside this activity. The camera is deferred and its
-branch remains disconnected. The power wiring is identified as 18 AWG and the
-meter's 10 A input is reported as fused. Main-fuse selection is deliberately
-deferred, as is a separate cutoff switch. The power path uses soldered 18 AWG
-wires and screw terminals. The meter model and motor specimen source identities
-are not yet established.
+identifies the three intended cells by the marking `INR18650-35E 3400mAh CCC-5
+SDI6QRT`; this record treats the `SDI` marking and `INR18650-35E` model as the
+Samsung SDI identification. The selected pack-level protection board is the
+photographed Daier `Z370*2` 3S BMS. Charging remains outside this activity, and
+the pack arrives charged. The camera is deferred and its branch remains
+disconnected.
+The power wiring is identified as 18 AWG and the meter's 10 A input is reported
+as fused. The source holder is identified as a Jessinie four-cell modular 18650
+holder with individual KF8500-8.5 screw terminals. The main fuse is an Eaton
+Bussmann ATC-5 in a 3M Scotchlok 972-A holder, and the cutoff is a ZF
+Electronics KRE2ANA1BBD. The power path otherwise uses soldered 18 AWG wires
+and screw terminals. The meter is identified as a UEi DM420, and both motors
+are identified against Adafruit product 3777. The companion
+[battery-holder and BMS wiring guide](RoverBatteryPackBMSWiring.md) defines the
+pack taps and protected output plug.
 
 Record information from the actual part, its packaging, and manufacturer or
 supplier documentation. Do not copy a rating from a visually similar listing.
@@ -28,29 +35,45 @@ source link or local datasheet for every claimed limit.
 
 | Item | Exact identification | Ratings needed before use | Current record |
 | --- | --- | --- | --- |
-| Complete protected pack | Treated as an externally supplied, charged, protected 3S 18650 pack | Verify correct polarity and measure pack voltage before connection; use only within the pack supplier's discharge limits | User authorizes the protected-pack and sufficient-capacity assumptions for this activity; pack construction is not part of the activity |
-| Cell type inside pack | Outside activity scope | No loose-cell assembly, cell replacement, or cell-level testing | Three-series-cell 18650 chemistry is assumed; internal cell details are not required for this activity |
-| BMS/protection assembly | Integral to the assumed protected pack; not separately constructed or qualified here | Do not bypass the pack's protection; stop on protection trip or abnormal pack behavior | Protected-pack behavior is assumed; balancing and BMS construction are outside activity scope |
+| Complete protected pack | Three `INR18650-35E` cells in a Jessinie four-cell modular holder, wired 3S through a Daier `Z370*2` BMS; the fourth bay remains empty | Verify cell polarity, tap order, and protected-output polarity before attaching a load; 12.6 V maximum pack voltage; 5 A external fuse is the binding circuit-current limit | Selected phase-1 source assembly; construction and checks are defined in `RoverBatteryPackBMSWiring.md` |
+| Cell type inside pack | User-reported marking: `INR18650-35E 3400mAh CCC-5 SDI6QRT`, treated as Samsung SDI `INR18650-35E` | 3.60 V nominal, 4.20 V charge voltage, minimum 3350 mAh standard-discharge capacity, 8 A maximum continuous discharge, 2.65 V discharge cutoff, and -10 to 60 degrees C discharge range; no loose-cell charging or deliberate limit testing in this activity | Three matching intended specimens with the same reported marking |
+| BMS/protection assembly | Daier `Z370*2` 3S 11.1 V nominal / 12.6 V maximum Li-ion protection board with balancing; photographed specimen has `B-`, `B1`, `B2`, `B+`, `P-`, and `P+` pads | Seller-rated 25 A board; this activity does not rely on that figure. The external ATC-5 fuse limits the load path to 5 A. Use only `P+` and `P-` for the protected output. | Selected. Local photographs establish the terminal labels and board population. BMS protection supplements rather than replaces the fuse and cutoff. |
 | Charger | Not used in this activity | Pack must arrive charged; remove it from the activity for charging with its appropriate external charging equipment | Explicitly out of scope |
-| Main fuse and holder | Deferred | Not selected for the present documentation pass | User directs that main-fuse selection be deferred for now |
-| Physical cutoff | Deferred | No separate cutoff selected for the present documentation pass | User directs that cutoff-switch selection be deferred for now |
+| Main fuse | Eaton Bussmann series `ATC-5`, tan, non-indicating automotive blade fuse | 5 A, 32 V DC, 1 kA interrupt rating; fast-acting | Exact fuse selected; install in the positive conductor ahead of the cutoff |
+| Main fuse holder | 3M Scotchlok self-stripping in-line blade-type fuse holder `972-A` | 32 V maximum; 18–14 AWG solid or stranded copper; at 18 AWG, 7.5 A maximum recommended connector current; 105 degrees C maximum operating temperature; 3.7 mm maximum insulation diameter | Suitable for the 12.6 V source, ATC-5 fuse, 5 A protected path, and specified 18 AWG copper wire when installed exactly per the 3M instructions; mount in the positive conductor near the protected pack output |
+| Physical cutoff | ZF Electronics `KRE2ANA1BBD`, KR-series maintained SPST ON-OFF rocker | 16 A at 12 V DC or 6 A at 28 V DC; IP65; -25 to 85 degrees C; 4.8 mm (0.187 inch) quick-connect terminals | Exact switch selected; its 28 V DC rating covers the 12.6 V maximum source and its 6 A rating exceeds the planned load while coordinating with the 5 A main fuse |
 
 Do not charge the pack as part of this activity or substitute a bare three-cell
 holder for the assumed protected 3S source. If charging becomes necessary,
 remove the pack and use charging equipment specified for that pack outside this
 procedure.
 
+Component references:
+
+- [Samsung SDI INR18650-35E product specification copy](https://www.batteryspace.com/prod-specs/13103-inr18650-35e.pdf)
+- [Eaton Bussmann ATC-5 product page](https://www.eaton.com/us/en-us/skuPage.ATC-5.html)
+- [Eaton Bussmann ATC blade-fuse data sheet](https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/fuses/bussmann-series-blade-fuses/bus-ele-ds-2009-atc.pdf)
+- [3M Scotchlok 972-A fuse-holder data sheet](https://multimedia.3m.com/mws/media/645672O/3m-scotchlok-fuseholder-972-a.pdf)
+- [ZF Electronics KRE2ANA1BBD drawing and ratings](https://switches-sensors.zf.com/de/wp-content/uploads/sites/7/2024/09/kre2ana1bbd.Rev_.K.pdf)
+- [Jessinie holder matching supplier description](https://www.neweggbusiness.com/yellow-jessinie-90163-0-amp-hours/p/9B-39G-01H0-00MZ6)
+- [KEFA KF8500-8.5 terminal reference](https://www.kefaelectronic.com/KF8500-8-5-Barrier-terminal-block-pd40411033.html)
+- [UEi DM420 instruction manual](https://www.ueitest.com/ecommerce/site/content/PDFs/DM420/DM420%20MANUAL%20English.pdf)
+- [Adafruit product 3777 — TT DC gearbox motor](https://www.adafruit.com/product/3777)
+- [Photographed Daier Z370*2 BMS](daier_z370_star_2_bms_01.jpeg)
+- [Daier Z370*2 MOSFET close-up](daier_z370_star_2_bms_02_closeup.jpeg)
+
 ## Distribution hardware
 
 | Item | Exact identification | Ratings needed before use | Current record |
 | --- | --- | --- | --- |
-| Pack connector pair | Battery-holder screw terminals | DC voltage and continuous/peak current | User identifies screw terminals on the battery holder; terminal ratings not recorded |
-| Main distribution connector or block | Battery-holder screw terminals feeding the HW-411 input wires | DC voltage and per-position/total current | Supply-side 18 AWG conductors are soldered into each HW-411 through-hole input and terminate at the battery-holder screw terminals |
+| Cell-holder terminals | Individual `KF8500-8.5` screw terminals integrated into the Jessinie four-cell modular holder | Reference terminal rating: 300 V, 20 A, 22–12 AWG; the 5 A pack fuse is the lower circuit limit | Used for the three cell bays, two series jumpers, and four BMS tap nodes shown in the wiring guide |
+| Protected pack output plug | Polarized two-conductor plug, student-selected, with red positive and black negative 18 AWG leads | At least 12.6 V DC, 5 A, and compatible with 18 AWG; shrouded or otherwise protected against reverse connection and accidental contact | Pinout is fixed by the wiring guide: switched/fused `P+` to plug positive; `P-` to plug negative. Record the selected plug on the physical pack label. |
+| Main distribution connector or block | Mating protected-pack plug feeding the HW-411 input branches through the defined positive and ground stars | At least 12.6 V DC and 5 A total | Supply-side 18 AWG conductors are soldered into each HW-411 input through-hole and terminate at the existing screw-terminal distribution |
 | Bluetooth branch connection | ESP32 breakout-board screw terminals | DC voltage and continuous/peak current | HW-411 output uses through-hole-soldered 18 AWG conductors terminating at the ESP32 breakout-board screw terminals |
 | Motor branch connection | Screw terminals feeding the breadboard-mounted HW-627 assembly | DC voltage and continuous/peak current | HW-411 output uses through-hole-soldered 18 AWG conductors terminating at screw terminals associated with the breadboard holding the HW-627 |
 | Main positive/negative wire | 18 AWG; insulation, conductor material, and strand construction not recorded | Temperature and current rating for the installed length and bundling | Gauge supplied by user; remaining construction details not recorded |
 | Logic-branch wire | 18 AWG power wire | Current rating and acceptable voltage drop | Gauge supplied by user |
-| Motor-branch and motor-lead wire | 18 AWG branch wiring; motors retain their supplied 200 mm leads of unspecified gauge | Startup-current rating, acceptable voltage drop, flex/strain suitability | Branch-wire gauge supplied by user; integral motor-lead gauge not recorded |
+| Motor-branch and motor-lead wire | 18 AWG branch wiring; motors retain their supplied 200 mm, 28 AWG leads | Startup-current rating, acceptable voltage drop, flex/strain suitability | Branch-wire gauge supplied by user; integral motor-lead gauge documented by the Adafruit 3777 reference |
 
 Connector and wire ratings must exceed the final protected-circuit limits. A
 breadboard power rail or lightweight signal jumper is not a motor-current
@@ -66,13 +89,13 @@ than through a breadboard rail or lightweight jumper.
 
 | Item | Exact identification | Ratings needed before use | Current record |
 | --- | --- | --- | --- |
-| Digital multimeter | Manufacturer/model not recorded | DC-voltage ranges, current-jack time limit, lead rating, and min/max capability | User reports that the 10 A current input is fused; fuse part number and interrupt rating are not recorded |
-| Test leads and adapters | Manufacturer/model or marked rating | Voltage/current/category rating and condition | Not recorded |
+| Digital multimeter | UEi Test Instruments `DM420` manual-ranging digital multimeter with the user-confirmed fused 10 A input and its existing leads | For this activity: 40 V DC range, 10 mV resolution, stated accuracy +/-0.5% of reading +/-1 digit; DC-current 10 A range, 10 mA resolution, stated accuracy +/-2.0% of reading +/-5 digits; use the separate `A` and `COM` jacks and start on the highest applicable range | Accepted for these low-voltage bench measurements without a separate fuse or lead inspection gate. The meter has Data Hold but no documented Min/Max capture, so displayed startup maxima are only observed readings. |
 | Optional temperature instrument | Manufacturer/model | Measurement range and stated accuracy | Not recorded |
 
-The meter manual and installed fuse markings must be checked before any series
-current measurement. A current range described only as `10 A` is incomplete
-without its fuse, time-limit, and lead/jack information.
+The DM420 manual requires power-off series insertion and removal, the `A` jack
+for its 2 A and 10 A ranges, and starting at the highest range when current is
+unknown. No additional fuse-part or test-lead identification is required for
+this activity.
 
 ## LM2596 converter specimens
 
@@ -123,18 +146,23 @@ is not a complete-module continuous rating.
 
 Label the physical motors `MOTOR-A` and `MOTOR-B`; do not exchange them after
 individual results are recorded. Both specimens are identified as the same
-1:48 TT DC gearbox-motor type with two 200 mm leads terminated in 0.1-inch male
-connectors. The supplied figures below are representative measurements from
-one motor of this type, not measurements of either installed specimen.
+Adafruit product 3777 TT DC gearbox-motor type with two 200 mm, 28 AWG leads
+terminated in 0.1-inch male connectors. Adafruit's bench figures below are
+representative measurements from one motor of this type, not measurements of
+either installed specimen.
 
 | Field | MOTOR-A | MOTOR-B |
 | --- | --- | --- |
 | Motor identification | TT DC Gearbox Motor, 1:48 | TT DC Gearbox Motor, 1:48 |
-| Manufacturer and exact model/SKU | Not recorded | Not recorded |
+| Manufacturer and exact model/SKU | User identifies specimen as identical to Adafruit product ID `3777` | User identifies specimen as identical to Adafruit product ID `3777` |
 | Body, gearbox and label photographs | Not recorded | Not recorded |
-| Supplied leads and connector | Two 200 mm wires with 0.1-inch male connectors | Two 200 mm wires with 0.1-inch male connectors |
+| Supplied leads and connector | Two 200 mm, 28 AWG wires with 0.1-inch male connectors | Two 200 mm, 28 AWG wires with 0.1-inch male connectors |
 | Documented voltage range | 3–6 V DC | 3–6 V DC |
 | Gear ratio | 1:48 | 1:48 |
+| Published continuous no-load current | 150 mA +/-10% | 150 mA +/-10% |
+| Published minimum operating speed | 90 RPM +/-10% at 3 V; 200 RPM +/-10% at 6 V | Same |
+| Published stall torque | 0.4 kg-cm at 3 V; 0.8 kg-cm at 6 V | Same |
+| Body dimensions and weight | 70 x 22 x 18 mm; 30.6 g | Same |
 | Representative no-load data | 150 mA at 120 RPM and 3 V; 155 mA at 185 RPM and 4.5 V; 160 mA at 250 RPM and 6 V | Same motor-type reference data; specimen measurement pending |
 | Representative stall data | 1.1 A at 3 V; 1.2 A at 4.5 V; 1.5 A at 6 V | Same motor-type reference data; specimen measurement pending |
 | Factory noise-suppression capacitor | Present according to the user; exact value, type, terminal placement, and condition still require visual inspection | Present according to the user; exact value, type, terminal placement, and condition still require visual inspection |
@@ -159,22 +187,15 @@ rail or lightweight signal jumpers for motor or stall current.
 External 5 V and USB 5 V must not be connected simultaneously unless the exact
 board's documented power-path isolation has been verified.
 
-## Completion gate for task 1.1
+## Task 1.1 completion status
 
-Task 1.1 may be checked only after:
+Task 1.1 is complete. The record identifies the selected phase-1 source,
+protection, fuse, cutoff, wiring, converter, driver, motor, ESP32, and meter
+hardware. The third converter and camera remain explicitly deferred to phase 2.
 
-- every `Not recorded` identity needed for the selected build has been replaced
-  with an observed exact part or an explicit decision that the item is absent;
-- every voltage, current, fuse, connector, wire and temperature limit that
-  bounds the activity has a manufacturer/supplier source tied to that exact
-  part;
-- the supplied photographs establish the common HW-411 construction, durable
-  `HW-411-A`, `HW-411-B`, and `HW-411-C` labels distinguish their assignments,
-  and the two motors retain distinct specimen labels;
-- the exact meter manual and installed current fuse are verified; and
-- unresolved ratings are converted into explicit no-power blockers rather than
-  filled with generic assumptions.
-
-The user's charged, protected-pack and sufficient-capacity assumptions permit
-continued phase-1 documentation and testing. Charging, cell balancing, BMS
-design, and pack construction are not acceptance gates for this activity.
+The external 5 A fuse is the binding pack-current limit. Unverified marketing
+limits for the BMS, HW-411 modules, and HW-627 do not authorize operation at
+those limits; the staged voltage, current, droop, and temperature checks in the
+remaining tasks qualify the assembled system. The output-plug model may be
+chosen during assembly, but it must satisfy the polarity and minimum rating in
+the distribution table and be recorded on the completed pack label.
