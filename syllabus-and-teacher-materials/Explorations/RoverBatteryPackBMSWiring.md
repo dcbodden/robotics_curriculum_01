@@ -2,10 +2,10 @@
 
 This guide wires three charged 18650 cells in the Jessinie four-cell modular
 holder to the selected Daier `Z370*2` 3S BMS. It also defines the protected
-two-wire output plug used by the rover power architecture.
+two-wire output plug and a four-wire 3S balance connector.
 
-This is a discharge-pack assembly activity. It does not build or operate a
-charger. Work with the output plug disconnected from every load and keep the
+This activity installs the balance connector but does not select, connect, or
+operate a charger. Work with both pack connectors disconnected and keep the
 fourth holder bay empty.
 
 ## Parts used
@@ -16,9 +16,12 @@ fourth holder bay empty.
 - Daier `Z370*2` 3S BMS;
 - red and black 18 AWG wire;
 - Bussmann `ATC-5` 5 A fuse in a 3M `972-A` holder;
-- ZF `KRE2ANA1BBD` SPST cutoff switch; and
+- ZF `KRE2ANA1BBD` SPST cutoff switch;
 - a polarized two-conductor output plug rated for at least 12.6 V DC and 5 A
-  and compatible with 18 AWG wire.
+  and compatible with 18 AWG wire;
+- a genuine JST XH `XHP-4` four-circuit, 2.50 mm-pitch housing with matching
+  crimp contacts and 22-to-26 AWG stranded balance wire; and
+- an insulating cap or secured parking socket for the balance plug.
 
 ## Match the physical holder
 
@@ -107,6 +110,58 @@ polarity.
 Do not connect the rover load to `B+` or `B-`. Those pads are on the raw cell
 side of the protection board.
 
+## 3S balance connector
+
+Use a four-pin JST XH connector with recessed female contacts on the pack
+side. The wires run directly to the four cell-stack nodes; they do not pass
+through the BMS output MOSFETs, ATC-5 fuse, or cutoff switch.
+
+For this guide, number the pack plug from the black raw-negative wire toward
+the red raw-positive wire. Verify the intended charger or balance adapter uses
+the same negative-to-positive order before mating the connectors. Do not infer
+the pinout from latch orientation alone.
+
+| JST XH pin | Wire | Connect to holder | Same electrical node as |
+| ---: | --- | --- | --- |
+| 1 | Black | `HOLDER B3-` | `BMS B-`; raw pack negative |
+| 2 | White or blue | `HOLDER B3+` / `HOLDER B2-` junction | `BMS B1`; one-cell tap |
+| 3 | Yellow | `HOLDER B2+` / `HOLDER B1-` junction | `BMS B2`; two-cell tap |
+| 4 | Red | `HOLDER B1+` | `BMS B+`; raw pack positive |
+
+The electrical order is:
+
+```text
+JST pin:    1       2       3       4
+BMS node:   B-      B1      B2      B+
+Voltage:    0 V     1 cell  2 cells 3 cells
+
+Holder:     B3-  B3+/B2-  B2+/B1-  B1+
+```
+
+Attach the four balance wires at the holder screw-terminal nodes, not by
+stacking another mechanically loaded cable onto the BMS pads. Keep the harness
+short, strain-relieve it, and insulate every conductor. Cap or park the plug
+whenever it is not connected to a charger or measurement adapter. A short
+between adjacent balance pins directly shorts one cell and is not cleared by
+the ATC-5 output fuse.
+
+Before connecting any charger, use a protected measurement adapter or probes
+that cannot bridge neighboring pins. With the meter black lead on pin 1, the
+cumulative voltage must increase at every successive pin:
+
+| Voltage check | Expected result |
+| --- | --- |
+| Pin 2 to pin 1 | Cell in holder bay B3 |
+| Pin 3 to pin 1 | Cells in holder bays B3 + B2 |
+| Pin 4 to pin 1 | All three cells; no more than 12.60 V |
+| Each adjacent pair: 2–1, 3–2, 4–3 | One positive cell voltage each |
+
+This is a balance/sense connector, not a rover-power connector. Do not power a
+load through it. Many hobby balance chargers require both their main charge
+leads and the XH balance plug. Follow the exact charger's instructions; do not
+assume charge current should pass through these small balance wires. Charger
+selection and charging operation remain outside this activity.
+
 ## Protected output plug
 
 Wire the output harness as follows:
@@ -143,35 +198,45 @@ the BMS protection path.
 4. Install the first series jumper from `HOLDER B1-` to `HOLDER B2+`.
 5. Install the second series jumper from `HOLDER B2-` to `HOLDER B3+`.
 6. Connect `BMS B-`, `BMS B1`, `BMS B2`, and `BMS B+` using the table above.
-7. Build the `P+`/`P-` output harness, including the fuse holder, cutoff, and
+7. With the holder empty, build the four-pin balance harness using the table
+   above. Cap the connector after inspection.
+8. Build the `P+`/`P-` output harness, including the fuse holder, cutoff, and
    polarized plug. Keep the fuse removed.
-8. With the holder still empty, inspect for loose strands, accidental bridges,
+9. With the holder still empty, inspect for loose strands, accidental bridges,
    reversed labels, and uninsulated conductors.
-9. Measure and record each cell by itself. Confirm its positive terminal and
+10. Measure and record each cell by itself. Confirm its positive terminal and
    that no cell exceeds 4.20 V. Do not use a damaged or reversed cell.
-10. Begin at pack negative: insert a cell into holder bay B3, following the
+11. Begin at pack negative: insert a cell into holder bay B3, following the
     molded `+` and `-` marks. Measure `BMS B1` relative to `BMS B-`; it must
-    equal that cell's measured voltage with positive polarity.
-11. Insert a cell into holder bay B2. Measure `BMS B2` relative to `BMS B-`;
+    equal that cell's measured voltage with positive polarity. Confirm JST pin
+    2 relative to pin 1 gives the same positive voltage.
+12. Insert a cell into holder bay B2. Measure `BMS B2` relative to `BMS B-`;
     it must equal the sum of the cells in holder bays B3 and B2. Also verify
-    that `BMS B2` relative to `BMS B1` equals the bay-B2 cell voltage.
-12. Insert a cell into holder bay B1. Measure `BMS B+` relative to `BMS B-`;
+    that `BMS B2` relative to `BMS B1` equals the bay-B2 cell voltage. Confirm
+    JST pin 3 relative to pin 1 gives the same two-cell sum.
+13. Insert a cell into holder bay B1. Measure `BMS B+` relative to `BMS B-`;
     it must equal the sum of all three cells and must not exceed 12.60 V.
     Verify that `BMS B+` relative to `BMS B2` equals the bay-B1 cell voltage.
-13. With the cutoff still open, install the ATC-5 fuse. Confirm plug polarity
+    Confirm JST pin 4 relative to pin 1 gives the same full-pack voltage.
+14. Verify all four balance-connector checks in the table above, then cap the
+    balance connector.
+15. With the cutoff still open, install the ATC-5 fuse. Confirm plug polarity
     before connecting any load.
-14. Close the cutoff only for the protected-output check. Measure plug positive
+16. Close the cutoff only for the protected-output check. Measure plug positive
     relative to plug negative. After BMS activation, it should have positive
     polarity and approximately match the `B+` to `B-` pack voltage. Open the
     cutoff again immediately after the check.
 
-Record the four cumulative readings:
+Record the cumulative readings:
 
 | Checkpoint | Expected relationship | Measured voltage |
 | --- | --- | ---: |
 | `BMS B1` to `BMS B-` | Cell in holder bay B3 | ___ V |
 | `BMS B2` to `BMS B-` | Cells in holder bays B3 + B2 | ___ V |
 | `BMS B+` to `BMS B-` | All three cells; no more than 12.60 V | ___ V |
+| JST pin 2 to pin 1 | Same as `BMS B1` to `BMS B-` | ___ V |
+| JST pin 3 to pin 1 | Same as `BMS B2` to `BMS B-` | ___ V |
+| JST pin 4 to pin 1 | Same as `BMS B+` to `BMS B-` | ___ V |
 | Plug `+` to plug `-`, cutoff closed | Approximately the full-pack value | ___ V |
 
 Stop immediately if any cumulative voltage decreases when the next cell is
@@ -194,6 +259,7 @@ Attach labels that remain visible after installation:
 - `3S Li-ion: 11.1 V nominal, 12.6 V maximum`;
 - `5 A external fuse`;
 - output-plug positive and negative polarity;
+- `3S BALANCE ONLY`, plus JST pins `1: B-`, `2: B1`, `3: B2`, and `4: B+`;
 - `HOLDER B1 USED`, `HOLDER B2 USED`, `HOLDER B3 USED`, and
   `HOLDER B4 EMPTY`; and
 - `LOAD ONLY THROUGH P+ / P-`.

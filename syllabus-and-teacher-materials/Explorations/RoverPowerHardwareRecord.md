@@ -24,7 +24,7 @@ Electronics KRE2ANA1BBD. The power path otherwise uses soldered 18 AWG wires
 and screw terminals. The meter is identified as a UEi DM420, and both motors
 are identified against Adafruit product 3777. The companion
 [battery-holder and BMS wiring guide](RoverBatteryPackBMSWiring.md) defines the
-pack taps and protected output plug.
+pack taps, protected output plug, and four-pin JST XH balance connector.
 
 Record information from the actual part, its packaging, and manufacturer or
 supplier documentation. Do not copy a rating from a visually similar listing.
@@ -57,6 +57,7 @@ Component references:
 - [ZF Electronics KRE2ANA1BBD drawing and ratings](https://switches-sensors.zf.com/de/wp-content/uploads/sites/7/2024/09/kre2ana1bbd.Rev_.K.pdf)
 - [Jessinie holder matching supplier description](https://www.neweggbusiness.com/yellow-jessinie-90163-0-amp-hours/p/9B-39G-01H0-00MZ6)
 - [KEFA KF8500-8.5 terminal reference](https://www.kefaelectronic.com/KF8500-8-5-Barrier-terminal-block-pd40411033.html)
+- [JST XH connector series specifications](https://www.jst-mfg.com/product/index.php?lang=en&series=277)
 - [UEi DM420 instruction manual](https://www.ueitest.com/ecommerce/site/content/PDFs/DM420/DM420%20MANUAL%20English.pdf)
 - [Adafruit product 3777 — TT DC gearbox motor](https://www.adafruit.com/product/3777)
 - [Photographed Daier Z370*2 BMS](daier_z370_star_2_bms_01.jpeg)
@@ -67,6 +68,7 @@ Component references:
 | Item | Exact identification | Ratings needed before use | Current record |
 | --- | --- | --- | --- |
 | Cell-holder terminals | Individual `KF8500-8.5` screw terminals integrated into the Jessinie four-cell modular holder | Reference terminal rating: 300 V, 20 A, 22–12 AWG; the 5 A pack fuse is the lower circuit limit | Used for the three cell bays, two series jumpers, and four BMS tap nodes shown in the wiring guide |
+| Balance connector | JST XH `XHP-4` four-circuit, 2.50 mm-pitch housing with matching crimp contacts and 22-to-26 AWG stranded wire; exact wire and contact specimens not yet recorded | Direct cell-stack connections ordered `B-`, `B1`, `B2`, `B+`; XH series accepts AWG 30–22 and is rated 3 A with AWG 22, but this connector is limited to balance/sense use | Wiring and voltage checks are defined in `RoverBatteryPackBMSWiring.md`; use is blocked until the exact charger pinout is verified |
 | Protected pack output plug | Polarized two-conductor plug, student-selected, with red positive and black negative 18 AWG leads | At least 12.6 V DC, 5 A, and compatible with 18 AWG; shrouded or otherwise protected against reverse connection and accidental contact | Pinout is fixed by the wiring guide: switched/fused `P+` to plug positive; `P-` to plug negative. Record the selected plug on the physical pack label. |
 | Main distribution connector or block | Mating protected-pack plug feeding the HW-411 input branches through the defined positive and ground stars | At least 12.6 V DC and 5 A total | Supply-side 18 AWG conductors are soldered into each HW-411 input through-hole and terminate at the existing screw-terminal distribution |
 | Bluetooth branch connection | ESP32 breakout-board screw terminals | DC voltage and continuous/peak current | HW-411 output uses through-hole-soldered 18 AWG conductors terminating at the ESP32 breakout-board screw terminals |
