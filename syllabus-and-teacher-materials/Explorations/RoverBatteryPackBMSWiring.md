@@ -116,17 +116,26 @@ Use a four-pin JST XH connector with recessed female contacts on the pack
 side. The wires run directly to the four cell-stack nodes; they do not pass
 through the BMS output MOSFETs, ATC-5 fuse, or cutoff switch.
 
-For this guide, number the pack plug from the black raw-negative wire toward
-the red raw-positive wire. Verify the intended charger or balance adapter uses
-the same negative-to-positive order before mating the connectors. Do not infer
-the pinout from latch orientation alone.
+The photograph below shows the **wire-entry side**, not the mating or pin side.
+In this view, number the cavities from left to right, beginning with the black
+raw-negative wire. Do not mirror this order when inserting the crimp contacts.
+
+<img src="JST_XH_4_pin_annotated.png" alt="Annotated wire-entry side of a four-pin JST XH 3S balance plug: pin 1 black B-minus, pin 2 blue B1, pin 3 grey B2, and pin 4 red B-plus" width="480">
+
+Verify that the intended charger or balance adapter uses the same
+negative-to-positive order before mating the connectors. Do not infer the
+pinout from latch orientation alone.
 
 | JST XH pin | Wire | Connect to holder | Same electrical node as |
 | ---: | --- | --- | --- |
 | 1 | Black | `HOLDER B3-` | `BMS B-`; raw pack negative |
-| 2 | White or blue | `HOLDER B3+` / `HOLDER B2-` junction | `BMS B1`; one-cell tap |
-| 3 | Yellow | `HOLDER B2+` / `HOLDER B1-` junction | `BMS B2`; two-cell tap |
+| 2 | Blue | `HOLDER B3+` / `HOLDER B2-` junction | `BMS B1`; one-cell tap |
+| 3 | Grey | `HOLDER B2+` / `HOLDER B1-` junction | `BMS B2`; two-cell tap |
 | 4 | Red | `HOLDER B1+` | `BMS B+`; raw pack positive |
+
+This harness uses **grey for pin 3** in place of the yellow wire commonly
+found in preassembled 3S balance leads. Follow the pin number and electrical
+node, not a generic color convention.
 
 The electrical order is:
 
@@ -198,8 +207,9 @@ the BMS protection path.
 4. Install the first series jumper from `HOLDER B1-` to `HOLDER B2+`.
 5. Install the second series jumper from `HOLDER B2-` to `HOLDER B3+`.
 6. Connect `BMS B-`, `BMS B1`, `BMS B2`, and `BMS B+` using the table above.
-7. With the holder empty, build the four-pin balance harness using the table
-   above. Cap the connector after inspection.
+7. With the holder empty, hold the balance plug in the photographed wire-entry
+   orientation. Insert black, blue, grey, and red into pins 1 through 4,
+   respectively, using the table above. Cap the connector after inspection.
 8. Build the `P+`/`P-` output harness, including the fuse holder, cutoff, and
    polarized plug. Keep the fuse removed.
 9. With the holder still empty, inspect for loose strands, accidental bridges,
