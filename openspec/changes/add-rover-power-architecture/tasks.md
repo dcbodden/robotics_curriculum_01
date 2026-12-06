@@ -15,8 +15,8 @@
 
 ## 3. Phase-1 Source and Converter Qualification
 
-- [ ] 3.1 With all loads disconnected, inspect the protected 3S assembly and record pack polarity and voltage through the fused cutoff path against the selected pack's documented operating range.
-- [ ] 3.2 With loads still disconnected, adjust and record LM2596 A at 5.0 V and LM2596 B initially at 4.0 V, checking polarity directly at each converter output before attaching downstream wiring.
+- [x] 3.1 With all loads disconnected, inspect the protected 3S assembly and record pack polarity and voltage through the fused cutoff path against the selected pack's documented operating range.
+- [x] 3.2 With loads still disconnected, adjust and record LM2596 A at 5.0 V and LM2596 B initially at 4.0 V, checking polarity directly at each converter output before attaching downstream wiring.
 - [ ] 3.3 Inspect the completed phase-1 star distribution, branch returns, local capacitance, motor suppression, open `J2`, mirrored input-signal fan-out, and physical cutoff before authorizing load connection.
 
 ## 4. Phase-1 Separate-Load Bench Evidence

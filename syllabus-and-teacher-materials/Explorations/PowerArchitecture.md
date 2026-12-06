@@ -648,6 +648,24 @@ Phase-2 rows remain unused until the phase-1 gate authorizes them. If the motor
 rail is adjusted after a failed 4.0 V start, suffix the repeated IDs with the
 actual setting, such as `P1-B-A-START-4V5`, and repeat every affected row.
 
+### Completed source-qualification record
+
+| Field | Recorded result |
+| --- | --- |
+| Record ID and date | `P1-SRC-01`; 2026-11-29 |
+| Configuration | All converter loads disconnected; protected output measured through the installed fuse and closed cutoff |
+| Probe points and polarity | Protected output/distribution input positive to negative; positive polarity confirmed |
+| Measured voltage | 12.2 VDC |
+| Documented 3S range | Approximately 9.0–12.6 VDC |
+| Outcome | Pass; voltage and polarity are suitable for unloaded converter qualification |
+
+### Completed phase-1 converter-qualification record
+
+| Converter | Record date | Configuration | Probe points and polarity | Measured voltage | Physical label | Outcome |
+| --- | --- | --- | --- | ---: | --- | --- |
+| HW-411/LM2596 A | 2026-12-05 | All downstream loads disconnected | `OUT+` to `OUT-`; positive polarity confirmed | 5.0 VDC | 5 V / ESP32 branch | Pass; adjusted, verified, and labeled before downstream wiring |
+| HW-411/LM2596 B | 2026-12-05 | All downstream loads disconnected | `OUT+` to `OUT-`; positive polarity confirmed | 4.0 VDC | 4 V / motor branch | Pass; adjusted, verified, and labeled before downstream wiring |
+
 ### Electrical-reading table
 
 Add rows as necessary when one operating state needs several voltage points.
