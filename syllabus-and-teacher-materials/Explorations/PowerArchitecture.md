@@ -1096,7 +1096,7 @@ evidence gaps. `BLOCKED` here indicates missing or incomplete verification.
 | Required correction and repeated records if blocked | Complete the missing checks and return the records to the teacher/checker for review. |
 | Teacher/checker printed name | ___ |
 | Teacher/checker signature and date | ___ |
-| Phase-2 authorization, valid only when final result is `PASS` | Not authorized |
+| Standard Phase 2 authorization through a `PASS` | Not granted. See the session-specific authorization below. |
 
 If the final result is `BLOCKED`, leave phase 2 disconnected and return to the
 earliest failed gate after correction. If the result is `PASS`, normal shutdown
@@ -1104,6 +1104,18 @@ must still be complete before HW-411 C is adjusted or camera wiring is added.
 Passing this gate authorizes only separate camera-branch qualification; it does
 not authorize a moving rover, loaded wheels, extra actuators, or simultaneous
 USB and external 5 V.
+
+### Session-specific Phase 2 authorization
+
+The teacher and lead engineer signed off on the Phase 1 bench results in the
+project conversation and authorized the staged Phase 2 camera work for this
+bench setup. This is an exception to the standard phase gate. The gate review
+above remains `BLOCKED` on the documented evidence, and its missing
+measurements remain outstanding.
+
+Begin with task 6.1 after normal shutdown. Verify converter C unloaded before
+connecting the camera. Qualify the camera branch on its own in task 6.2 before
+the combined test in task 6.3.
 
 ## Hardware record
 
