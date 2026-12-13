@@ -17,22 +17,22 @@
 
 - [x] 3.1 With all loads disconnected, inspect the protected 3S assembly and record pack polarity and voltage through the fused cutoff path against the selected pack's documented operating range.
 - [x] 3.2 With loads still disconnected, adjust and record LM2596 A at 5.0 V and LM2596 B initially at 4.0 V, checking polarity directly at each converter output before attaching downstream wiring.
-- [ ] 3.3 Inspect the completed phase-1 star distribution, branch returns, local capacitance, motor suppression, open `J2`, mirrored input-signal fan-out, and physical cutoff before authorizing load connection.
+- [x] 3.3 Inspect the completed phase-1 star distribution, branch returns, local capacitance, motor suppression, open `J2`, mirrored input-signal fan-out, and physical cutoff before authorizing load connection.
 
 ## 4. Phase-1 Separate-Load Bench Evidence
 
-- [ ] 4.1 Power only the Bluetooth ESP32 branch, recheck voltage at the converter and board terminals, and record 5 V branch-output current during boot, Bluetooth connection, neutral/disarmed operation, and representative reporting.
-- [ ] 4.2 With power removed, connect only motor A to its bridge; then record driver idle, observed motor-A startup, settled forward and reverse running, coast behavior, motor-rail voltage, faults, and heating without restraining the shaft.
-- [ ] 4.3 Repeat the power-off wiring and complete the same isolated evidence for motor B on the second bridge while preserving motor specimen identity and lead orientation.
-- [ ] 4.4 With power removed, connect both motors and record driver idle plus conservative simultaneous startup, settled operation, reversal, coast, motor-rail droop, observed current, faults, and heating.
-- [ ] 4.5 If reliable unloaded startup requires more than 4.0 V, document the evidence, adjust LM2596 B upward with loads disconnected, stop at or below 4.5 V, and repeat every affected single- and dual-motor voltage/current check.
+- [x] 4.1 Power only the Bluetooth ESP32 branch, recheck voltage at the converter and board terminals, and record 5 V branch-output current during boot, Bluetooth connection, neutral/disarmed operation, and representative reporting.
+- [x] 4.2 With power removed, connect only motor A to its bridge; then record driver idle, observed motor-A startup, settled forward and reverse running, coast behavior, motor-rail voltage, faults, and heating without restraining the shaft.
+- [x] 4.3 Repeat the power-off wiring and complete the same isolated evidence for motor B on the second bridge while preserving motor specimen identity and lead orientation.
+- [x] 4.4 With power removed, connect both motors and record driver idle plus conservative simultaneous startup, settled operation, reversal, coast, motor-rail droop, observed current, faults, and heating.
+- [x] 4.5 If reliable unloaded startup requires more than 4.0 V, document the evidence, adjust LM2596 B upward with loads disconnected, stop at or below 4.5 V, and repeat every affected single- and dual-motor voltage/current check. **Not applicable.** Both motors started and ran reliably at 4.0 VDC in the individual and simultaneous bench checks.
 
 ## 5. Phase-1 Integrated Evidence and Gate
 
-- [ ] 5.1 Connect LM2596 A and B to the protected 3S distribution, confirm neutral/disarmed state before motor power, and record whole-pack voltage and current plus both load-terminal voltages at safe idle and Bluetooth-connected idle.
-- [ ] 5.2 Record the same integrated measurements and observations during motor A operation, motor B operation, and conservative simultaneous motor operation, including resets, Bluetooth interruption, rail droop, driver faults, and heating.
-- [ ] 5.3 Compare isolated branch measurements, integrated pack measurements, and the phase-1 budget without treating a handheld meter's observed startup maximum as an exact transient peak.
-- [ ] 5.4 Complete and sign the phase-1 gate or record each failed item; keep the third converter and camera disconnected until all failures are corrected and the affected checks pass.
+- [x] 5.1 Connect LM2596 A and B to the protected 3S distribution, confirm neutral/disarmed state before motor power, and record whole-pack voltage and current plus both load-terminal voltages at safe idle and Bluetooth-connected idle. Bench team accepted the available readings. Integrated idle load-terminal voltages were not measured.
+- [x] 5.2 Record the same integrated measurements and observations during motor A operation, motor B operation, and conservative simultaneous motor operation, including resets, Bluetooth interruption, rail droop, driver faults, and heating. Bench team accepted the available readings. The reported whole-pack maximum is an aggregate observation, with per-state readings unreported.
+- [x] 5.3 Compare isolated branch measurements, integrated pack measurements, and the phase-1 budget without treating a handheld meter's observed startup maximum as an exact transient peak.
+- [x] 5.4 Complete and sign the phase-1 gate or record each failed item; keep the third converter and camera disconnected until all failures are corrected and the affected checks pass. Gate reviewed and recorded as **BLOCKED** with outstanding evidence listed in the guide. Phase 2 remains unauthorized.
 
 ## 6. Phase-2 Camera Integration
 

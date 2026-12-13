@@ -666,6 +666,114 @@ actual setting, such as `P1-B-A-START-4V5`, and repeat every affected row.
 | HW-411/LM2596 A | 2026-12-05 | All downstream loads disconnected | `OUT+` to `OUT-`; positive polarity confirmed | 5.0 VDC | 5 V / ESP32 branch | Pass; adjusted, verified, and labeled before downstream wiring |
 | HW-411/LM2596 B | 2026-12-05 | All downstream loads disconnected | `OUT+` to `OUT-`; positive polarity confirmed | 4.0 VDC | 4 V / motor branch | Pass; adjusted, verified, and labeled before downstream wiring |
 
+### Phase-1 wiring inspection record
+
+The bench team reported completing the task 3.3 inspection on 2026-12-13.
+The inspection covered star distribution, branch returns, local capacitance,
+motor suppression, open `J2`, mirrored input-signal wiring, and the physical
+cutoff.
+
+### Phase-1 Bluetooth branch current observation
+
+For task 4.1, the bench team powered only the Bluetooth ESP32 branch and
+measured 80–110 mA (0.080–0.110 A) at the HW-411/LM2596 A output across
+ESP32 boot, Bluetooth connection, and operation. The digital multimeter
+showed approximately 5 VDC at both the converter output and the ESP32
+`VIN`/`GND` terminals, with less than 0.1 VDC of observed drop during operation.
+
+### Phase-1 Motor A running observations
+
+For task 4.2, the bench team measured 120–140 mA (0.120–0.140 A) in series
+with Motor A during forward and reverse operation. In a separate run with
+only Motor A connected, the meter was in series between HW-411/LM2596 B and
+the HW-627 motor driver. The converter-output current was approximately
+140 mA (0.140 A) while Motor A ran.
+
+At the HW-411/LM2596 B output, the bench team measured 4.0 VDC with less than
+0.05 VDC of observed sag while running. They observed no heating, fault
+indications, or other issues. The bench team reported no indicated idle
+current, and Motor A coasted to a stop. They measured 4.0 VDC across both
+the HW-627 supply terminals (`VCC` to `GND`) and Motor A’s two leads. Motor A
+started, but the startup current at the regulator output was too brief for
+the meter to capture. No startup current value was recorded.
+
+### Phase-1 Motor B running observations
+
+For task 4.3, the bench team reported that the Motor B-only checks were
+essentially the same as the Motor A checks. Motor B drew 1–5 mA less while
+running. The bench team measured this difference in series between HW-627
+`OUT3` and Motor B on the second bridge. Motor B’s positive lead was connected
+to `OUT3` and its negative lead to `OUT4`. With only Motor B connected, the
+running current measured in series between LM2596 B and the HW-627 driver was
+approximately 130 mA (0.130 A).
+
+### Phase-1 two-motor running observations
+
+For task 4.4, the bench team measured 260 mA (0.260 A) in series with the
+HW-627 `VCC` supply lead while both motors ran. Voltage across the driver’s
+`VCC` and `GND` stayed near 4.0 VDC, with negligible observed sag. The meter
+showed no observable current at driver idle and did not capture a separate
+startup reading. Both motors started, reversed, and coasted to a stop
+smoothly. The bench team reported that rapid stick movement produced no
+observable motor response. No fault indications or heating were observed.
+
+### Phase-1 motor-rail decision
+
+Task 4.5 was not applicable. Both unloaded motors started and ran reliably at
+4.0 VDC in the individual and simultaneous bench checks, so LM2596 B stayed at
+4.0 VDC. That setting carries forward to the integrated phase-1 checks.
+
+### Phase-1 integrated pack observations
+
+For task 5.1, the bench team reported 12 VDC at the pack and 60 mA (0.060 A)
+of whole-pack current at power-on idle. They observed no change in indicated
+current when Bluetooth was turned on. They confirmed that the controller was
+neutral and disarmed before motor power was enabled. They reported 5 VDC at
+the LM2596 A output and 4 VDC at the LM2596 B output, with negligible observed
+sag. The team did not measure the ESP32 and HW-627 load-terminal voltages
+during the integrated idle checks.
+
+During motor operation, the bench team observed a maximum whole-pack current
+of 160 mA (0.160 A) at 12 VDC. They reported no signs of faults, heating, or
+other problems. The motor configuration for that maximum and separate readings
+for Motor A, Motor B, and simultaneous operation were not reported.
+
+The bench team accepted the available readings and directed closure of tasks
+5.1 and 5.2. Review the outstanding measurement evidence at the phase-1 gate
+in task 5.4.
+
+### Phase-1 power comparison
+
+Task 5.3 compares power using the voltage at each measurement point. The
+motor rows use the current supplying the driver from LM2596 B.
+
+| Test | Measurement point | Reported voltage | Reported current | Approximate power |
+| --- | --- | ---: | ---: | ---: |
+| ESP32 only, across boot and operation | LM2596 A output | 5.0 V | 80–110 mA | 0.40–0.55 W |
+| Motor A only, running | LM2596 B output | 4.0 V | 140 mA | 0.56 W |
+| Motor B only, running | LM2596 B output | About 4.0 V | 130 mA | 0.52 W |
+| Both motors running | LM2596 B output | About 4.0 V | 260 mA | 1.04 W |
+| Integrated idle | 3S pack | 12 V | 60 mA | 0.72 W |
+| Integrated motor operation, highest displayed draw | 3S pack | 12 V | 160 mA | 1.92 W |
+
+The two isolated single-motor readings sum to about 270 mA on the 4 V rail,
+close to the 260 mA observed with both motors running. Combining the
+two-motor output power with the separate ESP32 readings gives an illustrative
+load-side estimate of 1.44–1.59 W. At the planning assumption of 80%
+conversion efficiency, that corresponds to about 1.8–2.0 W from the pack,
+or 150–166 mA at 12 V. The observed 160 mA falls in that estimated range.
+The readings came from different runs, and the motor configuration for the
+160 mA reading is unreported. These data cannot establish actual converter
+efficiency or a matched simultaneous operating point.
+
+The conservative phase-1 budget allows 13.30 W at the converter outputs
+and estimates 16.63 W at the pack, or about 1.39 A at 12 V. The observed
+running demand is below that planning case, which includes supplier stall
+references. The handheld meter missed separate startup readings during the
+Motor A and two-motor tests, so the startup peak remains unknown. The gap
+between observed demand and the planning budget cannot establish available
+actuator capacity or resolve the outstanding evidence for the phase-1 gate.
+
 ### Electrical-reading table
 
 Add rows as necessary when one operating state needs several voltage points.
@@ -967,14 +1075,28 @@ phase 2.
 
 ### Teacher decision
 
+The task 5.4 review of the available bench records found the following
+evidence gaps. `BLOCKED` here indicates missing or incomplete verification.
+
+| Gate | Evidence to complete or confirm |
+| --- | --- |
+| A · Source and protection | Confirm the installed pack connector and its orientation, fuse and holder installation, and the cutoff’s accessibility and demonstrated interruption of both phase-1 branches. The hardware inventory, source qualification, and task 3.3 inspection provide supporting records. |
+| A · Wiring, instrument, and camera isolation | Confirm the installed current paths and terminal routing against the wiring table, the meter jack and range used for the recorded current checks, and physical disconnection of converter C and all camera power connections. |
+| B · Rail and wiring | The source record shows positive polarity and 12.2 VDC within the documented range. The unloaded converter settings are recorded, and the motor-rail increase was not applicable. Confirm the required state-by-state voltage checks at the converter and load terminals, the full wiring inspection details, and USB/external-5 V exclusion during the accepted tests. |
+| C · Separate loads | Complete the state-by-state ESP32 and driver-idle records and the Motor A, Motor B, and simultaneous motor records for start, running, reversal, and coast. Link the current and voltage measurement points, capture status, droop, fault and temperature observations, and unloaded test setup to the corresponding record IDs. Record missed startup readings as uncaptured. |
+| D · Integrated idle | Complete `P1-I-01` and `P1-I-02` with pack and load-terminal readings at safe idle and Bluetooth-connected idle. The pack reading was 12 VDC and 60 mA, and the reported 5 VDC and 4 VDC readings were at the regulator outputs. |
+| D · Integrated motor operation | Complete `P1-I-03` through `P1-I-05` with attributable pack and load-terminal readings and observations for Motor A, Motor B, and both together. The reported 160 mA maximum at 12 VDC has no reported motor configuration. The task 5.3 budget comparison is recorded in [Phase-1 power comparison](#phase-1-power-comparison). |
+| E · Abnormal observations and margin | The bench team reported no fault indications or heating during integrated operation. Confirm the remaining abnormal-condition observations and whether there were any stopped runs requiring correction and repeat. Document observed current, voltage drop, and temperatures against the applicable hardware limits and margin. |
+| F · Shutdown and isolation | Record normal shutdown, rail discharge, restoration of the meter to voltage mode, and post-shutdown inspection. Confirm converter C and the camera are physically disconnected at the time of the decision. |
+
 | Decision field | Entry |
 | --- | --- |
-| Final result | **BLOCKED / PASS** |
-| Unresolved item or issue IDs; write `none` only after review | ___ |
-| Required correction and repeated records if blocked | ___ |
+| Final result | **BLOCKED** |
+| Unresolved item or issue IDs; write `none` only after review | Evidence gaps listed above under gates A–F |
+| Required correction and repeated records if blocked | Complete the missing checks and return the records to the teacher/checker for review. |
 | Teacher/checker printed name | ___ |
 | Teacher/checker signature and date | ___ |
-| Phase-2 authorization, valid only when final result is `PASS` | authorized / not authorized |
+| Phase-2 authorization, valid only when final result is `PASS` | Not authorized |
 
 If the final result is `BLOCKED`, leave phase 2 disconnected and return to the
 earliest failed gate after correction. If the result is `PASS`, normal shutdown
