@@ -2,8 +2,8 @@
 
 ## 1. Hardware and development environment
 
-- [ ] 1.1 Compare the physical GOOUUU v1.5 markings, module, sensor ribbon, USB ports and candidate GPIO map with available references. Record sources and remaining uncertainties in the experiment README.
-- [ ] 1.2 Create `experiments/esp32-s3-fpv-camera-baseline/` with a versioned PlatformIO environment and USB-only instructions. Verify a clean independent build using the documented command.
+- [x] 1.1 Compare the physical GOOUUU v1.5 markings, module, sensor ribbon, USB ports and candidate GPIO map with available references. Record sources and remaining uncertainties in the experiment README.
+- [x] 1.2 Create `experiments/esp32-s3-fpv-camera-baseline/` with a versioned PlatformIO environment and USB-only instructions. Verify a clean independent build using the documented command.
 
 ## 2. Camera bring-up
 
