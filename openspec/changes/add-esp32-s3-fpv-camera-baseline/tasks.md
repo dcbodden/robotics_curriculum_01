@@ -12,8 +12,8 @@
 
 ## 3. Standalone network
 
-- [ ] 3.1 Add local credential setup, an ignored secrets file and a tracked example. Verify missing or invalid credentials fail closed and the actual password stays out of Git and logs.
-- [ ] 3.2 Implement WPA2 SoftAP-only operation and a fixed viewer URL. Follow the documented netbook join procedure offline and confirm that a second station cannot join.
+- [x] 3.1 Add local credential setup, an ignored secrets file and a tracked example. Verify missing or invalid credentials fail closed and the actual password stays out of Git and logs.
+- [x] 3.2 Implement WPA2 SoftAP-only operation and a fixed viewer URL. Follow the documented netbook join procedure offline and confirm that a second station cannot join.
 
 ## 4. Video and browser controls
 

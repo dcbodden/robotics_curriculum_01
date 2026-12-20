@@ -3,6 +3,8 @@
 #include <esp_jpg_decode.h>
 #include <soc/esp32s3/spiram.h>
 #include "bringup.h"
+#include "wifi_settings.h"
+#include "network.h"
 
 namespace {
 camera_config_t cameraConfig() {
@@ -89,7 +91,11 @@ void setup() {
   Serial.begin(115200);
   CameraBoard board;
   if (!checkCamera(board, Serial)) return;
-  // Network startup belongs after the camera check.
+  if (wifi_settings::error[0]) {
+    Serial.printf("FAIL stage=credentials reason=%s\n", wifi_settings::error);
+    return;
+  }
+  startCameraNetwork();
 }
 
 void loop() {

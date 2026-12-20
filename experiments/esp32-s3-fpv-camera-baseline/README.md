@@ -3,8 +3,8 @@
 ## Clean build
 
 Open this directory as its own PlatformIO project. At boot the firmware
-checks memory, probes the camera and decodes one VGA JPEG. Wi-Fi remains
-off. No board or rover hardware is needed to build.
+checks memory, probes the camera and decodes one VGA JPEG. With valid
+local credentials it then starts a standalone Wi-Fi access point. No board or rover hardware is needed to build.
 
 From the repository root in a PlatformIO terminal, run
 
@@ -27,6 +27,37 @@ base profile name `N8 (8 MB QD, No PSRAM)` even with these overrides.
 Look for `16MB Flash` on the hardware line. Actual memory detection
 requires the USB boot check in task 2.2.
 
+## Local Wi-Fi settings
+
+Firmware 0.3.2 starts Wi-Fi only after the camera and credential checks
+pass. It uses WPA2-PSK with CCMP on channel 6 and accepts one device.
+
+Open `wifi.local.json` in this directory privately. On a fresh checkout,
+create it from [wifi.example.json](wifi.example.json) if it is absent.
+Keep the example blank. Edit only the local file.
+
+```sh
+cp -n wifi.example.json wifi.local.json
+chmod 600 wifi.local.json
+git check-ignore -v wifi.local.json
+```
+
+Use a distinct SSID (1–32 printable ASCII characters) and a unique
+passphrase (8–63 printable ASCII characters). Both must contain a
+non-space character. A password manager can generate the passphrase.
+Do not reuse a school or home Wi-Fi password.
+
+Rebuild after any edit. PlatformIO reads the file at build time. Keep
+the local file, generated headers under `.pio/` and firmware images
+private. Never force-add them to Git.
+
+Missing or malformed settings produce a `SoftAP disabled` build message.
+The camera check still runs. After a camera pass, look for
+`FAIL stage=credentials` with a reason or
+the SoftAP name and viewer URL. Neither prints the password.
+Run `python3 test/test_credentials.py` to test the generator with temporary
+files, including a missing file after a valid configuration.
+
 ## USB-only bench setup
 
 1. Disconnect the camera board from the rover, including the external
@@ -45,10 +76,10 @@ pio device monitor --port /dev/ttyUSB0 --baud 115200
 
 Press RST with the monitor open to repeat the startup check. For task 2.2
 also record a USB cold boot. Save the complete log, including any driver
-messages. A successful run should look like this (JPEG size varies).
+messages. The camera portion should look like this (JPEG size varies).
 
 ```text
-firmware=esp32-s3-fpv-camera-baseline version=0.2.1
+firmware=esp32-s3-fpv-camera-baseline version=0.3.2
 flash_bytes=16777216 psram_bytes=8388608
 sensor_pid=0x3660
 frame=640x480 bytes=<measured size>
@@ -68,6 +99,45 @@ still require viewer tests.
 | `sensor` | Compare the reported PID with 0x3660. Zero indicates no usable ID. |
 | `capture` | The driver returned no frame. Check its preceding messages. |
 | `jpeg` | Check frame dimensions, byte count and data pin order. A malformed or incomplete decode also fails here. |
+
+## Offline netbook check
+
+1. With the board on TTL USB power only, check serial at 115200 baud for
+   the camera pass, the configured SSID, `auth=WPA2 max_stations=1` and
+   `viewer=http://192.168.4.1/`. A network error blocks the URL announcement.
+2. On the netbook, join the displayed network (default `Rover-FPV-01`)
+   with the local passphrase. Use automatic IP assignment and stay
+   connected if the netbook reports no internet. The camera provides
+   the local network without a router.
+3. Open [http://192.168.4.1/](http://192.168.4.1/) using HTTP. Expect
+   **Rover FPV** and **Camera check passed. Video stopped.** The serial
+   log should show `station=connected` and `HTTP GET /`. Live video
+   comes in task 4.1.
+4. Leave the netbook connected. Try joining from a second device with
+   the correct passphrase. Confirm it cannot associate and refresh the
+   page on the netbook. A second tab on the same machine does not test
+   the device limit.
+5. If the second device's credentials are uncertain, disconnect the
+   netbook, verify the second device can join alone, then disconnect it
+   and rejoin from the netbook. Record the outcomes without the passphrase.
+
+### Task 3.2 bench record
+
+The USB upload of 0.3.2 passed flash verification. At reset the OV3660
+decoded an 8,413-byte VGA JPEG. Serial reported the following network
+settings and one association.
+
+```text
+SoftAP ssid=Rover-FPV-01 auth=WPA2 max_stations=1
+viewer=http://192.168.4.1/
+station=connected
+```
+
+The host independently detected WPA2 on channel 6. The teacher confirmed
+that the netbook loaded the offline page and the access point rejected
+a second device while the netbook was connected. Serial also logged
+`HTTP GET /`. The log does not establish the timing of that request
+relative to the rejected connection.
 
 ## Simulated startup tests
 

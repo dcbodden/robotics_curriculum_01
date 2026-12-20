@@ -5,7 +5,7 @@
 // The host test supplies a simulated board and serial log.
 template <class Board, class Log>
 bool checkCamera(Board& board, Log& log) {
-  log.println("firmware=esp32-s3-fpv-camera-baseline version=0.2.1");
+  log.println("firmware=esp32-s3-fpv-camera-baseline version=0.3.2");
   const uint32_t flash = board.flashBytes();
   const uint32_t psram = board.psramBytes();
   log.printf("flash_bytes=%lu psram_bytes=%lu\n",
