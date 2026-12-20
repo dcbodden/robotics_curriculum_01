@@ -2,9 +2,9 @@
 
 ## Clean build
 
-Open this directory as its own PlatformIO project. The starter firmware
-prints one serial message and idles. Camera capture and Wi-Fi are still
-pending. No board or rover hardware is needed to build.
+Open this directory as its own PlatformIO project. At boot the firmware
+checks memory, probes the camera and decodes one VGA JPEG. Wi-Fi remains
+off. No board or rover hardware is needed to build.
 
 From the repository root in a PlatformIO terminal, run
 
@@ -43,8 +43,45 @@ pio run -t upload --upload-port /dev/ttyUSB0
 pio device monitor --port /dev/ttyUSB0 --baud 115200
 ```
 
-Press RST with the monitor open to see the one-time message
-`ESP32-S3 FPV baseline | build check only | camera inactive`.
+Press RST with the monitor open to repeat the startup check. For task 2.2
+also record a USB cold boot. Save the complete log, including any driver
+messages. A successful run should look like this (JPEG size varies).
+
+```text
+firmware=esp32-s3-fpv-camera-baseline version=0.2.1
+flash_bytes=16777216 psram_bytes=8388608
+sensor_pid=0x3660
+frame=640x480 bytes=<measured size>
+PASS camera=OV3660 jpeg=640x480
+```
+
+The camera uses a 20 MHz clock, JPEG quality setting 12 and one frame
+buffer in PSRAM. The check validates JPEG markers, decodes the image in
+blocks and counts the pixels. It returns the buffer before reporting the
+result. A pass covers initial capture only. Image quality and streaming
+still require viewer tests.
+
+| Failure stage | What to check |
+| --- | --- |
+| `memory` | Compare both byte counts with the expected N16R8 values above. |
+| `camera_init` | Save the driver error code. Check the candidate pin map and inspect the ribbon with power disconnected. |
+| `sensor` | Compare the reported PID with 0x3660. Zero indicates no usable ID. |
+| `capture` | The driver returned no frame. Check its preceding messages. |
+| `jpeg` | Check frame dimensions, byte count and data pin order. A malformed or incomplete decode also fails here. |
+
+## Simulated startup tests
+
+From this project directory on a computer with g++, run
+
+```sh
+mkdir -p .pio
+g++ -std=c++11 -Wall -Wextra -Werror -Iinclude test/test_bringup.cpp -o .pio/test_bringup
+.pio/test_bringup
+```
+
+The test substitutes a simulated board and decoder result. It checks
+the serial messages, startup decision and buffer returns for one success
+and ten failures. The actual driver and decoder run on the ESP32-S3.
 
 ## Hardware identification
 
