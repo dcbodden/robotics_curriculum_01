@@ -96,16 +96,17 @@ lists the expected memory and camera.
 | Board | `ESP32-S3-CAM` on the front. The reverse has a microSD slot. | Manufacturer and revision supplied by the teacher. The image alone does not establish v1.5. |
 | Module | Camera obscures the full shield marking. | The teacher confirmed `ESP32-S3-N16R8` on the board. Expect 16 MB flash and 8 MB PSRAM. |
 | Sensor | Flex cable reads `OV3660`. | The teacher confirmed `OV3660` on the installed ribbon. |
-| USB-C | Left `OTG` beside RST, right `TTL` beside BOOT. | The teacher confirmed the layout. USB enumeration remains untested. |
+| USB-C | Left `OTG` beside RST, right `TTL` beside BOOT. | The TTL port enumerated as `/dev/ttyUSB0` on the bench host. OTG remains untested. |
 
-## Candidate camera GPIO map
+## Camera GPIO map tested at VGA
 
 The [GOOUUU v1.5 wiring record](https://github.com/shiuhou/xiao-an-robot/blob/main/hardware/wiring/esp32_pinout.md)
 and Espressif’s [CAMERA_MODEL_ESP32S3_EYE definitions](https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP32/examples/Camera/CameraWebServer/camera_pins.h)
 agree on every signal below. The [GOOUUU board overview](https://github.com/profharris/GOOUUU_ESP32-S3-CAM)
 also identifies this mapping and the N16R8 configuration. The v1.5 wiring
-record uses an OV2640, so the match gives us a candidate for the OV3660
-bench test. These are onboard ribbon connections. No camera jumpers are needed.
+record uses an OV2640. The USB test below confirmed capture and JPEG
+decoding with the installed OV3660. These are onboard ribbon connections.
+No camera jumpers are needed.
 
 | Camera signal | ESP32-S3 GPIO |
 | --- | --- |
@@ -118,10 +119,32 @@ bench test. These are onboard ribbon connections. No camera jumpers are needed.
 | PCLK | 13 |
 | PWDN and RESET | Both unassigned (`-1`) |
 
-## Verification boundary
+## Task 2.2 bench record
 
-Keep rover power disconnected for USB bring-up. In task 2.2, record the
-detected flash, PSRAM and sensor ID, then check that a VGA JPEG decodes
-correctly. Sensor detection alone cannot verify the parallel data lines.
-The header labels do not establish the external power path. Phase 2 of
-the rover power work covers that check separately.
+The teacher confirmed USB-only power with the rover disconnected.
+The chip probe identified an ESP32-S3 revision v0.2 with 16 MB quad
+flash and 8 MB PSRAM. PlatformIO verified the upload on the TTL port.
+
+The 115200-baud reset log after upload showed the expected N16R8
+capacities and OV3660 sensor ID.
+
+```text
+firmware=esp32-s3-fpv-camera-baseline version=0.2.1
+flash_bytes=16777216 psram_bytes=8388608
+sensor_pid=0x3660
+frame=640x480 bytes=7906
+PASS camera=OV3660 jpeg=640x480
+```
+
+After USB removal and reconnection, the serial port became readable
+after the firmware and memory lines. The cold boot produced the following
+output without a manual reset.
+
+```text
+sensor_pid=0x3660
+frame=640x480 bytes=8043
+PASS camera=OV3660 jpeg=640x480
+```
+
+Both runs passed the VGA decode check. Visual inspection, streaming and
+rover power measurements remain separate tests.

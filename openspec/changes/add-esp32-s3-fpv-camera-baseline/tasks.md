@@ -8,7 +8,7 @@
 ## 2. Camera bring-up
 
 - [x] 2.1 Implement serial identification, memory checks, sensor probing and initial JPEG capture. Exercise simulated failure paths and verify stage-specific errors suppress readiness.
-- [ ] 2.2 With rover power disconnected, upload and cold boot over USB. Record firmware ID, flash, PSRAM, sensor ID and VGA JPEG dimensions. Resolve discrepancies with N16R8 and OV3660 before benchmarking.
+- [x] 2.2 With rover power disconnected, upload and cold boot over USB. Record firmware ID, flash, PSRAM, sensor ID and VGA JPEG dimensions. Resolve discrepancies with N16R8 and OV3660 before benchmarking.
 
 ## 3. Standalone network
 
