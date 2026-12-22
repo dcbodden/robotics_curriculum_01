@@ -7,7 +7,7 @@
 
 ## 2. Measure capture independently of transmission
 
-- [ ] 2.1 Add a separate diagnostic target with board-timed phases and isolated capture. Verify startup logs identify the build and boot, invalid credentials fail closed and no secrets appear in output.
+- [x] 2.1 Add a separate diagnostic target with board-timed phases and isolated capture. Verify startup logs identify the build and boot, invalid credentials fail closed and no secrets appear in output.
 - [ ] 2.2 Add one-second capture, scheduling and memory summaries. Test known timestamp sequences including duplicates, zero frames and long gaps. Verify buffers return on every exit path.
 - [ ] 2.3 Provide netbook HTTP and ping collection and a serial log procedure. Test counts, latency percentiles, loss, timeout handling and reset separation with sample data. Verify a stalled browser cannot hold up phase changes.
 - [ ] 2.4 Run the single-buffer VGA control on USB. Journal all three phases and compare them against the screening criteria. Identify the first failing stage or proceed to streaming if healthy.

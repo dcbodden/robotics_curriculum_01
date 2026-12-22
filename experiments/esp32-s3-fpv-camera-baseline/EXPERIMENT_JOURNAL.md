@@ -2,15 +2,14 @@
 
 ## Resume here
 
-**2026-12-21 · Historical evidence review.** The last observed build was
-`reference-camera-capture` v1 on the replacement GOOUUU v1.5 N16R8 with
-OV3660. The netbook saw fast HTTP replies after capture restarted. We
-still need to show that the camera kept producing new frames. No remedy
-has qualified. [FPV task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md)
+**2026-12-21 · Task 2.1** — [Camera diagnostics v1](README.md#board-timed-diagnostic)
+is installed and waiting for a start request. The prior R06 restart result
+still needs verification with sustained fresh frames. No remedy has qualified.
+[FPV task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md)
 remains open.
 
-**Next action** — [Investigation task 2.1](../../openspec/changes/investigate-esp32-s3-camera-network-performance/tasks.md)
-adds a separate diagnostic with board-timed phases and isolated capture. After
+**Next action** — [Investigation task 2.2](../../openspec/changes/investigate-esp32-s3-camera-network-performance/tasks.md)
+adds one-second capture, scheduling and memory summaries. After
 instrumentation, start with the rover's single PSRAM buffer, direct VGA,
 JPEG 12, WHEN_EMPTY and 20 MHz. Compare camera off, initialized without
 a consumer and active capture for 60 seconds each without sending video.
@@ -227,6 +226,25 @@ after restart because the page stops on acquisition failure. The ten
 fast final replies cannot distinguish sustained recovery from a transient
 change or elapsed time. No capture FPS, transmitted FPS or displayed FPS
 can be inferred from this run.
+
+## 2026-12-21 · Diagnostic startup checks
+
+The [bench setup](#bench-setup-and-rollback) now also supports
+`pio run -e camera-diagnostics` using `src/diagnostics.cpp` and the same
+camera configuration as the viewer. The viewer and diagnostic built
+successfully. The upload to TTL USB passed flash verification. These
+checks used resets with no client action, scene or timed run required.
+
+| Record | Boot ID | Serial result |
+| --- | --- | --- |
+| R07a | `195cbdd9` | v1 waiting, channel 1, WPA2, one-station limit |
+| R07b | `e53b3d41` | Same settings, distinct ID, left waiting |
+
+Both complete startup checks captured 369 bytes each over three seconds
+at 115200 baud. Neither contained the configured SSID or passphrase.
+Host tests covered rejected credentials, phase boundaries and worker
+timeouts. Invalid configurations were simulated. No video, frame rate
+or network timing measurements were taken.
 
 ## Append one record per boot
 

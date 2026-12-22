@@ -408,6 +408,56 @@ establish sustained capture or identify the cause of the earlier stalls.
 Repeat with a longer post-restart interval and check advancing frame
 timestamps alongside HTTP timing.
 
+## Board-timed diagnostic
+
+The opt-in `camera-diagnostics` target shares the viewer's
+[camera configuration](include/camera_config.h) and sends no images.
+Follow [local Wi-Fi settings](#local-wi-fi-settings) and the
+[USB-only setup](#usb-only-bench-setup). From the experiment directory,
+substitute the verified TTL serial port before uploading.
+
+```sh
+pio run -e camera-diagnostics
+pio run -e camera-diagnostics -t upload --upload-port /dev/ttyUSB0
+pio device monitor --port /dev/ttyUSB0 --baud 115200
+```
+
+At 115200 baud look for `firmware=camera-diagnostics version=1` with a
+new boot ID and a matching `phase=waiting` line. Missing or invalid
+credentials produce `FAIL stage=credentials` before AP startup. A bench
+startup failure also leaves the radio off. Never include the local
+configuration or generated header in a report.
+
+Join the channel 1 WPA2 AP with one netbook. GET `/` at
+<http://192.168.4.1/> shows the boot ID and phase. **Start test** sends
+an empty POST to `/start`. Only the first start per boot is accepted.
+GET `/probe` reads status without starting or advancing a phase.
+Reloading the status page is optional.
+
+| Serial phase | Board behavior |
+| --- | --- |
+| `off` | Wait 60 seconds with the camera uninitialized. |
+| `initializing` | Start the camera worker and check OV3660 identity. |
+| `idle` | Wait 60 seconds with the driver initialized and no application frame requests. |
+| `active` | For 60 seconds the core 1 worker acquires and returns JPEGs, yielding between calls. |
+| `draining` | Allow an outstanding frame request to finish and return its buffer. |
+| `done` | Phase sequence ended. The driver remains initialized. |
+| `failed` | Record the preceding phase and any errors. Reset before retrying. |
+
+Initialization and draining each have a 10-second timeout. Keep the log
+through the terminal phase. Reset to repeat, assigning a separate journal
+record to each boot. Completion alone gives no evidence of frame freshness.
+See [viewer rollback](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer).
+
+Run the host tests without hardware or real credentials.
+
+```sh
+mkdir -p .pio
+python3 test/test_credentials.py
+g++ -std=c++11 -Wall -Wextra -Werror -Iinclude test/test_diagnostic_run.cpp -o .pio/test_diagnostic_run
+.pio/test_diagnostic_run
+```
+
 ### Host framing test
 
 From the project directory, check multipart boundaries, binary JPEG
