@@ -3,7 +3,7 @@
 ## 1. Preserve bench context
 
 - [x] 1.1 Create an experiment journal linked from the README. Seed it from the design and bench log. Cross-check the two-board comparison, clock-only result, foam-free failure, pause timings and truncated serial record against the original evidence.
-- [ ] 1.2 Record the build environments, effective SDK settings, USB-only wiring, controlled scene, radio and client conditions. Verify the default viewer and reference capture target build independently and document rollback.
+- [x] 1.2 Record the build environments, effective SDK settings, USB-only wiring, controlled scene, radio and client conditions. Verify the default viewer and reference capture target build independently and document rollback.
 
 ## 2. Measure capture independently of transmission
 
