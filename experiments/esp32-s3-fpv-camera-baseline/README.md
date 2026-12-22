@@ -410,6 +410,10 @@ timestamps alongside HTTP timing.
 
 ## Board-timed diagnostic
 
+For a measured run follow the [netbook and serial collection procedure](COLLECTION.md).
+The collector sends the start request. Use the browser button only for a
+separate manual check.
+
 The opt-in `camera-diagnostics` target shares the viewer's
 [camera configuration](include/camera_config.h) and sends no images.
 Follow [local Wi-Fi settings](#local-wi-fi-settings) and the
@@ -422,7 +426,7 @@ pio run -e camera-diagnostics -t upload --upload-port /dev/ttyUSB0
 pio device monitor --port /dev/ttyUSB0 --baud 115200
 ```
 
-At 115200 baud look for `firmware=camera-diagnostics version=1` with a
+At 115200 baud look for `firmware=camera-diagnostics version=2` with a
 new boot ID and a matching `phase=waiting` line. Missing or invalid
 credentials produce `FAIL stage=credentials` before AP startup. A bench
 startup failure also leaves the radio off. Never include the local
@@ -449,6 +453,30 @@ through the terminal phase. Reset to repeat, assigning a separate journal
 record to each boot. Completion alone gives no evidence of frame freshness.
 See [viewer rollback](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer).
 
+### Reading one-second summaries
+
+During off, idle and active phases, look for `window_ms=` on serial.
+Group lines by boot ID and phase. The board uses phase-relative deadlines.
+A late report covers the actual elapsed window and skips missed deadlines.
+Keep the longer interval visible when evaluating continuity.
+
+| Fields | Meaning |
+| --- | --- |
+| `ms`, `elapsed_ms`, `window_ms` | Board uptime, phase elapsed time and measured interval in milliseconds. |
+| `fresh`, `stale`, `errors` | Advancing camera timestamps, queued pre-phase or nonadvancing timestamps, and missing or empty captures. |
+| `fps` | Fresh captures × 1,000 divided by window milliseconds. No video is transmitted. |
+| `jpeg_bytes`, `min_bytes`, `max_bytes` | Total and range for fresh frames only. All three are zero when there are none. |
+| `max_gap_us` | Largest gap in camera timestamps, including the open interval to report time. Starts at active phase entry and spans windows without fresh frames. |
+| `core0_ms`, `core1_ms` | Largest completed wake interval per core for a low-priority task sleeping 10 ms. Zero means no wake observed. These probes cannot measure individual interrupts. |
+| `free_internal`, `largest_internal` | Free and largest contiguous internal byte-addressable heap in bytes at reporting time. Excludes external PSRAM. |
+
+Off and idle have no application capture requests, so capture fields are
+zero by design. The worker copies only timestamp and length and returns
+each acquired buffer before updating statistics. Results arriving during
+drain are released and excluded. Preserve camera driver messages alongside
+the summaries. A null return counts as one error even if the driver
+logged several warnings.
+
 Run the host tests without hardware or real credentials.
 
 ```sh
@@ -456,6 +484,8 @@ mkdir -p .pio
 python3 test/test_credentials.py
 g++ -std=c++11 -Wall -Wextra -Werror -Iinclude test/test_diagnostic_run.cpp -o .pio/test_diagnostic_run
 .pio/test_diagnostic_run
+g++ -std=c++11 -Wall -Wextra -Werror -Iinclude test/test_diagnostic_metrics.cpp -o .pio/test_diagnostic_metrics
+.pio/test_diagnostic_metrics
 ```
 
 ### Host framing test

@@ -2,20 +2,14 @@
 
 ## Resume here
 
-**2026-12-21 · Task 2.1** — [Camera diagnostics v1](README.md#board-timed-diagnostic)
-is installed and waiting for a start request. The prior R06 restart result
-still needs verification with sustained fresh frames. No remedy has qualified.
+**2026-12-22 · Task 3.1 results.** The six completed trials used
+[reference-camera-pairs v1](COLLECTION.md#matched-restart-trials).
+See the [paired trial log](#r10--2026-12-21--matched-restart-trials)
+for matched boot IDs and netbook evidence. Restart failed the latency screen in all three pairs. Next, task 3.2 isolates resolution and memory placement. The original
+[R09](#r09--2026-12-21--single-buffer-vga-control) first failed network
+screening during initialized idle.
 [FPV task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md)
 remains open.
-
-**Next action** — [Investigation task 2.2](../../openspec/changes/investigate-esp32-s3-camera-network-performance/tasks.md)
-adds one-second capture, scheduling and memory summaries. After
-instrumentation, start with the rover's single PSRAM buffer, direct VGA,
-JPEG 12, WHEN_EMPTY and 20 MHz. Compare camera off, initialized without
-a consumer and active capture for 60 seconds each without sending video.
-If stalls recur, compare restart with an equal wait and identical buffer
-handling across three alternating cold-boot pairs. Check advancing frame
-timestamps throughout the 60 seconds after release.
 
 Use the [investigation design](../../openspec/changes/investigate-esp32-s3-camera-network-performance/design.md)
 for screening criteria and the [performance plan](PERFORMANCE_PLAN.md)
@@ -245,6 +239,186 @@ at 115200 baud. Neither contained the configured SSID or passphrase.
 Host tests covered rejected credentials, phase boundaries and worker
 timeouts. Invalid configurations were simulated. No video, frame rate
 or network timing measurements were taken.
+
+## 2026-12-21 · One-second instrumentation
+
+| Record | Boot ID | USB observation |
+| --- | --- | --- |
+| R08a | `97d307de` | Confirmed v1 waiting before upload. |
+| R08b | `8bfbd104` | Flash verified. v2 waiting on channel 1, WPA2, one client. VGA JPEG 12, 20 MHz, one PSRAM buffer, WHEN_EMPTY. |
+
+No client started the timed sequence during these checks. The [summary
+fields and tests](README.md#reading-one-second-summaries) describe the
+new serial format. Host tests counted two fresh frames totaling 400 bytes,
+three stale frames and three errors in a synthetic second. A later
+1,250 ms window yielded 0.8 FPS and a 3.6 s gap across windows.
+The mock verified one return per acquired buffer, including late and
+invalid results. These are simulated inputs. On-board timing, heap,
+scheduling gaps and sustained capture remain unmeasured.
+
+## 2026-12-21 · Collector verification
+
+Task 2.3 was host-only. Eight offline collector tests covered HTTP timing,
+ping accounting, deadlines, concurrent sampling, missing coverage and
+resets. The firmware phase simulation reached Done at 180,420 simulated
+milliseconds after one start without further browser input. This includes
+400 ms initialization and 20 ms drain. The development environment denied
+raw ICMP on loopback. Check ping on the Linux netbook before collecting.
+No new board boot, physical network trial or hardware timing result was
+recorded. Keep the USB log and netbook JSONL together by boot ID.
+
+## R09 · 2026-12-21 · Single-buffer VGA control
+
+**Boot `ec25f9a2` · camera-diagnostics v2 · USB serial complete.**
+The replacement GOOUUU N16R8 with OV3660 ran on TTL USB at 115200 baud.
+The board reported channel 1, WPA2 and one station maximum. The control
+used direct VGA JPEG, quality 12, 20 MHz XCLK, one PSRAM buffer and
+WHEN_EMPTY. No video was sent. Compare network behavior before camera
+initialization, with the configured driver idle, and while the application
+acquires and immediately returns frames. The earlier two-buffer trials
+also changed quality and initialization, so this run alone cannot
+isolate buffer count.
+
+The private host log `.pio/runs/serial-8c9xtp06` contains 60 consecutive
+windows per phase on one boot. The run started at uptime 45,668 ms.
+Initialization took 386 ms and draining took 41 ms. The board reached
+`done` at 226,100 ms without a reset or driver error message.
+
+| Phase | Duration (ms) | Fresh / stale / errors | Max core 0 / 1 wake interval (ms) | Min free internal bytes | Min largest block (bytes) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 60,002 | 0 / 0 / 0 | 12 / 12 | 264,388 | 253,940 |
+| Idle | 60,002 | 0 / 0 / 0 | 12 / 11 | 235,152 | 221,172 |
+| Active | 60,001 | 816 / 1 / 0 | 11 / 11 | 237,544 | 225,268 |
+
+**Capture continuity passed.** Every active window contained 13 or 14
+fresh frames. One stale frame occurred in the first window. Fresh capture
+averaged 13.60 FPS with a maximum reported gap of 141.118 ms. JPEGs
+totaled 6,606,754 bytes, averaging 8,096.5 bytes (range 8,028–8,170).
+The capture rate falls below the exploratory 15 displayed FPS target
+even before transmission. Displayed FPS and video latency remain unmeasured.
+
+### R09 netbook results
+
+The [collector](COLLECTION.md) recorded the same boot from waiting to
+done. Reproduce the table with `python3 scripts/collect.py report run01.jsonl`
+from the experiment directory. The 462 records include three setup checks,
+318 HTTP probes and 141 pings. No second boot appeared. Association events,
+exact placement and lighting were not independently logged.
+
+| Phase | HTTP attempts | Failed | Timeouts | Successful ≥1 s | Median ms | p95 ms | Max ms | Ping loss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 239 | 0 | 0 | 0 | 9.65 | 11.34 | 18.46 | 0/59 (0%) |
+| Idle | 24 | 14 | 14 | 3 | 472.99 | 1,598.13 | 1,598.13 | 11/20 (55%) |
+| Active | 11 | 6 | 6 | 3 | 1,011.16 | 1,915.92 | 1,915.92 | 4/10 (40%) |
+| Transition | 3 | 0 | 0 | 0 | 104.87 | 792.92 | 792.92 | — |
+| Uncertain | 41 | 41 | 40 | 0 | — | — | — | 35/52 (67.31%) |
+
+Latency statistics cover successful HTTP replies only. Timeouts are a
+subset of failures. The uncertain row retains attempts without matching
+phase markers on both sides, including the only non-timeout HTTP error.
+Across the full collection, 61/318 HTTP probes failed and 50/141 pings
+were lost. Long intervals without replies straddled phase changes, so
+the attributed loss rates cannot establish which phase was worse.
+
+**First failing stage — initialized idle.** Off met the measured network
+thresholds. The first timed-out HTTP request started 61.84 s into the
+netbook log and the first lost ping started at 62.12 s. Both fell between
+confirmed idle responses. Idle and active each failed all four network
+checks (zero failures, zero successful requests taking at least one
+second, p95 below 100 ms and ping loss below 1%). Neither a reset nor a
+long CPU scheduling gap accompanied these stalls. Continuous association
+could not be verified from the logs.
+
+The stalls occurred before application frame consumption and without
+video traffic. Sensor and driver activity can still occur in idle. This
+does not establish a particular interrupt, memory or radio cause.
+Proceed to the matched restart comparison before streaming.
+
+## R10 · 2026-12-21 · Matched restart trials
+
+Does stopping and restarting capture improve network reliability beyond
+an equal wait? Compare each restart with its paired control using the
+[matched procedure](COLLECTION.md#matched-restart-trials). The TTL logger
+observes USB removal and re-enumeration, then resets the board for a
+complete banner. Each boot uses the same reference-camera-pairs v1 image,
+WPA2 channel 1, 20 MHz XCLK, JPEG 10, VGA after UXGA initialization,
+two PSRAM buffers and LATEST. Only the restart arm stops capture at
+the midpoint of the hold and resumes after buffer return. Camera off,
+initialized idle and post-release capture each target 60 seconds. No
+images are sent. Compare within pairs because R09 used a different
+camera configuration.
+
+### USB evidence
+
+Files below are private under `.pio/runs/`. Each completed row covers
+60 active windows. Count only boots that reached the hold and release.
+
+| Pair / run | Arm | Boot | Serial file | Held ms | Active ms | Fresh | Fresh/s | Range per window | Max gap ms | Stale / errors |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 / 01 | Control | `14967199` | `pair-1-control-drx2yorp` | 10000 | 60002 | 1657 | 27.62 | 26–28 | 91.475 | 0 / 0 |
+| 1 / 02 | Restart | `892b7441` | `pair-2-restart-hfz661_h` | 10000 | 60003 | 1664 | 27.73 | 26–28 | 72.610 | 0 / 0 |
+| 2 / 03 | Restart | `67db3184` | `pair-3-restart-petxdstl` | 10000 | 60000 | 1662 | 27.70 | 27–28 | 72.321 | 0 / 0 |
+| 2 / 04 | Control | `4f042fb8` | `pair-4-control-rbd__46o` | 10000 | 60001 | 1663 | 27.72 | 26–28 | 101.536 | 0 / 0 |
+| 3 / 05 | Control | `3ac8f539` | `pair-5-control-jseb59za` | 10000 | 60003 | 1657 | 27.62 | 26–28 | 72.218 | 0 / 0 |
+| 3 / 06 | Restart | `cfd958b0` | `pair-6-restart-86b534d6` | 10000 | 60000 | 1660 | 27.67 | 27–28 | 72.220 | 0 / 0 |
+
+All 360 post-release windows contained fresh frames. Controls captured
+4,977 frames over 180.006 seconds (27.65 FPS). Restarts captured 4,986
+over 180.003 seconds (27.70 FPS). Restart minus control was +7, −1
+and +3 frames per pair. Neither arm stalled in capture. The longest
+active scheduling probe interval was 13 ms across the six boots.
+No video was sent and displayed FPS was not measured.
+
+**Excluded boot** — The serial connection dropped during the first
+attempt at run 02, boot `ec52b851` (`pair-2-restart-n_nmu6nf`).
+Only 16 seconds of camera-off windows were recorded. Keep this attempt
+separate from the retry. The matching `pair02_partial.jsonl` ended before idle.
+
+### Matched HTTP and ping results
+
+Each of `pair01.jsonl` through `pair06.jsonl` matched the corresponding
+USB boot ID and reached done. Use `python3 scripts/collect.py report pair01.jsonl`
+and repeat for the other files. Filenames reflect the final copies.
+All off phases had 239 successful HTTP probes, p95 of 11.06–12.76 ms and
+zero losses in 59 attributed pings each. **Idle failed before the hold
+in all six runs.** Its variability matters when interpreting changes.
+
+HTTP times in ms include successful replies only. The active timeout
+column counts failed requests out of all phase-attributed attempts.
+Slow counts successful replies taking at least one second. The last
+column counts HTTP failures across the entire run that could not be
+assigned to a phase. The collector keeps these separate from the arm
+comparisons. See [collection rules](COLLECTION.md#3-interpret-and-preserve-the-evidence).
+
+| Run | Idle failed | Idle p95 | Active timeout | Slow | Active median | Active p95 | Active max | Active ping lost | Unassigned failures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 control | 8/153 | 438.71 | 4/189 | 1 | 66.89 | 391.66 | 1500.60 | 2/57 | 1 |
+| 02 restart | 26/32 | 1846.63 | 17/62 | 6 | 223.94 | 1513.19 | 1605.89 | 13/39 | 8 |
+| 03 restart | 19/33 | 1958.56 | 23/31 | 2 | 373.98 | 1652.57 | 1652.57 | 15/31 | 15 |
+| 04 control | 10/16 | 1611.46 | 2/111 | 2 | 35.54 | 359.96 | 1993.09 | 2/32 | 35 |
+| 05 control | 23/33 | 1849.76 | 15/113 | 2 | 44.72 | 573.39 | 1313.78 | 13/44 | 7 |
+| 06 restart | 5/181 | 408.07 | 0/230 | 0 | 48.10 | 122.36 | 572.94 | 0/57 | 1 |
+
+### Decision
+
+**Do not adopt a capture restart as a network remedy.** Compared with
+its paired control, restart increased active p95 in pairs 1 and 2 and
+reduced it in pair 3. Even the best restart (06) exceeded the 100 ms
+screen with 122.36 ms. It already had much lower idle p95 than control
+05 before restart. Reported losses and timeouts can understate failures
+near long gaps. For example, run 04 had 35 unassigned HTTP failures.
+The small sample and variable initial network conditions cannot establish
+that restarting causes harm. Association continuity was not independently
+logged. The results rule out relying on restart for consistent recovery
+in this setup.
+
+Proceed to task 3.2 with the single-buffer control. Change VGA to QVGA
+first, then compare PSRAM and internal DRAM at QVGA with the same
+settings. No streaming profile qualifies from these no-video trials.
+
+**Rollback verified on USB.** The default viewer 0.4.1-r7 was restored
+and reported a passing OV3660 VGA JPEG check, channel 11 and the viewer
+URL. Browser streaming was not retested.
 
 ## Append one record per boot
 

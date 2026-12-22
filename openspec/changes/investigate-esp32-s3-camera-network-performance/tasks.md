@@ -8,13 +8,13 @@
 ## 2. Measure capture independently of transmission
 
 - [x] 2.1 Add a separate diagnostic target with board-timed phases and isolated capture. Verify startup logs identify the build and boot, invalid credentials fail closed and no secrets appear in output.
-- [ ] 2.2 Add one-second capture, scheduling and memory summaries. Test known timestamp sequences including duplicates, zero frames and long gaps. Verify buffers return on every exit path.
-- [ ] 2.3 Provide netbook HTTP and ping collection and a serial log procedure. Test counts, latency percentiles, loss, timeout handling and reset separation with sample data. Verify a stalled browser cannot hold up phase changes.
-- [ ] 2.4 Run the single-buffer VGA control on USB. Journal all three phases and compare them against the screening criteria. Identify the first failing stage or proceed to streaming if healthy.
+- [x] 2.2 Add one-second capture, scheduling and memory summaries. Test known timestamp sequences including duplicates, zero frames and long gaps. Verify buffers return on every exit path.
+- [x] 2.3 Provide netbook HTTP and ping collection and a serial log procedure. Test counts, latency percentiles, loss, timeout handling and reset separation with sample data. Verify a stalled browser cannot hold up phase changes.
+- [x] 2.4 Run the single-buffer VGA control on USB. Journal all three phases and compare them against the screening criteria. Identify the first failing stage or proceed to streaming if healthy.
 
 ## 3. Isolate the cause
 
-- [ ] 3.1 If no-video stalls recur, compare three alternating restart and control pairs with equal buffer hold times. Verify 60 seconds of post-release frame progression and HTTP results for each completed run. Otherwise record why restart testing is unnecessary.
+- [x] 3.1 If no-video stalls recur, compare three alternating restart and control pairs with equal buffer hold times. Verify 60 seconds of post-release frame progression and HTTP results for each completed run. Otherwise record why restart testing is unnecessary.
 - [ ] 3.2 For unresolved capture failures, compare VGA with QVGA, then PSRAM with internal DRAM at QVGA. Log frame gaps, DMA configuration, allocation failures and latency or cite the evidence for skipping this branch.
 - [ ] 3.3 Run applicable clock, quality and buffer comparisons from the performance plan one variable at a time. Record measured size, rate and latency changes or why each comparison was deferred.
 - [ ] 3.4 Review residual stalls against link loss, available retries, driver errors and task runtime. If needed, compare isolated camera affinity builds and verify placement. Record supporting and contradictory evidence or the reason for stopping.

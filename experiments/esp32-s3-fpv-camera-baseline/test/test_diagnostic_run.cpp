@@ -24,8 +24,28 @@ int main() {
   assert(log.output.find("private-value") == std::string::npos);
   assert(log.output.find("boot=0000002a FAIL stage=credentials") != std::string::npos);
   assert(startup(log, 43, "", start) && calls == 1);
-  assert(log.output.find("firmware=camera-diagnostics version=1 boot=0000002b") != std::string::npos);
+  assert(log.output.find("firmware=camera-diagnostics version=2 boot=0000002b") != std::string::npos);
   assert(!startup(log, 44, "", [](){return false;}));
+
+  // Simulate one accepted POST followed by a completely stalled client.
+  // Only the board clock and worker state advance during the whole run.
+  Phase phase = Requested;
+  Worker worker = Pending;
+  uint32_t entered = 0;
+  unsigned timedPhases = 0;
+  for (uint32_t ms = 0; ms <= 181000; ms += 5) {
+    if (phase == Initializing && ms - entered >= 400) worker = Ready;
+    if (phase == Draining && ms - entered >= 20) worker = Stopped;
+    Phase target = next(phase, ms - entered, worker);
+    if (target == phase) continue;
+    if (phase == Off || phase == Idle || phase == Active) {
+      assert(ms - entered == 60000);
+      ++timedPhases;
+    }
+    phase = target;
+    entered = ms;
+  }
+  assert(phase == Done && entered == 180420 && timedPhases == 3);
 
   assert(next(Waiting, 999999, Pending) == Waiting);
   assert(next(Requested, 0, Pending) == Off);

@@ -2,10 +2,10 @@
 #include <stdint.h>
 
 namespace diagnostic {
-enum Phase { Waiting, Requested, Off, Initializing, Idle, Active, Draining, Done, Failed };
+enum Phase { Waiting, Requested, Off, Initializing, Idle, Holding, Active, Draining, Done, Failed };
 inline const char* name(Phase phase) {
   static const char* const names[] = {
-    "waiting", "requested", "off", "initializing", "idle", "active", "draining", "done", "failed"
+    "waiting", "requested", "off", "initializing", "idle", "holding", "active", "draining", "done", "failed"
   };
   return names[phase];
 }
@@ -13,16 +13,19 @@ inline const char* name(Phase phase) {
 constexpr uint32_t durationMs = 60000;
 constexpr uint32_t workerTimeoutMs = 10000;
 
-enum Worker { Pending, Ready, Error, Stopped };
+enum Worker { Pending, Ready, Released, Error, Stopped };
 
-inline Phase next(Phase phase, uint32_t elapsed, Worker worker) {
+inline Phase next(Phase phase, uint32_t elapsed, Worker worker, bool paired = false) {
   switch (phase) {
     case Requested: return Off;
     case Off: return elapsed >= durationMs ? Initializing : Off;
     case Initializing:
       if (worker == Ready) return Idle;
       return worker == Error || elapsed >= workerTimeoutMs ? Failed : Initializing;
-    case Idle: return elapsed >= durationMs ? Active : Idle;
+    case Idle: return elapsed < durationMs ? Idle : (paired ? Holding : Active);
+    case Holding:
+      if (worker == Released) return Active;
+      return worker == Error || elapsed >= 25000 ? Failed : Holding;
     case Active: return elapsed >= durationMs ? Draining : Active;
     case Draining:
       if (worker == Stopped) return Done;
@@ -33,7 +36,11 @@ inline Phase next(Phase phase, uint32_t elapsed, Worker worker) {
 
 template<class Log, class Start>
 bool startup(Log& log, unsigned boot, const char* error, Start start) {
-  log.printf("firmware=camera-diagnostics version=1 boot=%08x\n", boot);
+#ifdef RESTART_TRIAL
+  log.printf("firmware=reference-camera-pairs version=1 boot=%08x\n", boot);
+#else
+  log.printf("firmware=camera-diagnostics version=2 boot=%08x\n", boot);
+#endif
   if (*error) {
     log.printf("boot=%08x FAIL stage=credentials\n", boot);
     return false;
