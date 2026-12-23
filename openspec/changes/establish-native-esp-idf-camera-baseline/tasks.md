@@ -2,13 +2,13 @@
 
 ## 1. Establish independent builds
 
-- [ ] 1.1 Inventory the installed tools and Arduino controls. Verify independent builds of camera-link v2 and viewer 0.4.1-r7. Record image identities, settings, partitions, rollback commands and the selected compatible native SDK, toolchain and camera versions with their sources.
-- [ ] 1.2 Create the standalone ESP-IDF project and setup guide under `experiments/esp32-s3-fpv-camera-idf/`. Reproduce a clean ESP32-S3 build from pinned inputs. Check the dependency graph and link map for Arduino linkage and publish the effective configuration comparison.
-- [ ] 1.3 Add local credential loading, ignored generated files and a safe example. Test missing and malformed inputs, radio suppression and redaction with synthetic credentials. Verify Git excludes private files.
+- [x] 1.1 Inventory the installed tools and Arduino controls. Verify independent builds of camera-link v2 and viewer 0.4.1-r7. Record image identities, settings, partitions, rollback commands and the selected compatible native SDK, toolchain and camera versions with their sources.
+- [x] 1.2 Create the standalone ESP-IDF project and setup guide under `experiments/esp32-s3-fpv-camera-idf/`. Reproduce a clean ESP32-S3 build from pinned inputs. Check the dependency graph and link map for Arduino linkage and publish the effective configuration comparison.
+- [x] 1.3 Add local credential loading, ignored generated files and a safe example. Test missing and malformed inputs, radio suppression and redaction with synthetic credentials. Verify Git excludes private files.
 
 ## 2. Verify camera and network bring-up
 
-- [ ] 2.1 Implement boot identification, N16R8 checks, OV3660 detection and a standalone VGA JPEG decode check. Test wrong hardware, failed acquisition, invalid JPEG and buffer return paths. Document the bench procedure.
+- [x] 2.1 Implement boot identification, N16R8 checks, OV3660 detection and a standalone VGA JPEG decode check. Test wrong hardware, failed acquisition, invalid JPEG and buffer return paths. Document the bench procedure.
 - [ ] 2.2 Implement one-station WPA2 AP-only operation with an offline status page. Test configuration errors and verify channel, station limit and authentication readback for both workloads.
 - [ ] 2.3 On TTL USB only, confirm the intended board and record cold-boot memory, sensor and decoded VGA evidence. Verify offline netbook access and second-station rejection. Exercise the documented Arduino viewer rollback and record the installed image.
 

@@ -1,0 +1,7 @@
+/.venv/
+/.tools/
+/build*/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+/wifi.local.json
