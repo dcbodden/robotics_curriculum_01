@@ -2,8 +2,8 @@
 
 ## 1. Establish a controlled bench
 
-- [ ] 1.1 Record the pinned OV3660 driver, standby and wake support, unassigned pins, available probes and netbook controls in the journal. Verify the viewer and link diagnostic build independently and document rollback.
-- [ ] 1.2 Add an isolated paired diagnostic with equal pause windows, verified sensor states and timed recovery. Test transition failures, stale frames, buffer returns and fresh JPEG recovery. Verify unavailable controls produce an inconclusive result.
+- [x] 1.1 Record the pinned OV3660 driver, standby and wake support, unassigned pins, available probes and netbook controls in the journal. Verify the viewer and link diagnostic build independently and document rollback.
+- [x] 1.2 Add an isolated paired diagnostic with equal pause windows, verified sensor states and timed recovery. Test transition failures, stale frames, buffer returns and fresh JPEG recovery. Verify unavailable controls produce an inconclusive result.
 - [ ] 1.3 Extend USB and netbook collection through recovery. Test phase boundaries, counter resets, timeouts, unavailable measurements and mismatched boot IDs. Document commands, fixed scene, probe setup and credential redaction.
 
 ## 2. Separate sensor, electrical and radio effects

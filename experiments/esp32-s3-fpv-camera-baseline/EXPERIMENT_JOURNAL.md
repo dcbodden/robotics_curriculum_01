@@ -2,11 +2,143 @@
 
 ## Resume here
 
+**2026-12-22 · [OV3660 interference investigation](../../openspec/changes/investigate-ov3660-interference-and-fpv-reliability/tasks.md).**
+The [bench inventory](#ov3660-bench-inventory) covers task 1.1.
+The [paired diagnostic](#paired-sensor-diagnostic) is built for task 1.2.
+Next extend both collectors through recovery in 1.3. Live sensor standby
+and recovery remain untested until the USB runs in 2.1.
+
 **2026-12-22 · Investigation handoff · Unresolved.** No VGA profile
 qualified. [FPV baseline task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md#4-video-and-browser-controls)
 remains open. The first recurring failure was delayed network responses
 after sensor initialization, before streaming. Start with the
 [paused capture versus sensor standby comparison](#next-test) below.
+
+### OV3660 bench inventory
+
+**Driver evidence.** Both builds at `8f36029` used
+`platformio/espressif32@7.1.3`, Arduino-ESP32 2.0.17
+(`framework-arduinoespressif32@4.20017.260907+sha.dcc1105b`) and
+ESP-IDF 4.4.7. Both maps link the bundled ESP32-S3
+`libesp32-camera.a(ov3660.c.obj)` with `qio_opi`. The archive SHA-256 is
+`3d33f69109171788fcec92148499bb5766e348dbdbe79aa50bfb19180cbde716`.
+
+The installed `sensor.h` exposes masked `get_reg` and `set_reg` callbacks
+without dedicated standby or wake calls. Following the
+[binary inspection procedure](#ov3660-driver-check), the viewer's
+OV3660 table at `0x3fc985b6` writes `0x82`, then `0x42`, then `0x02`
+to `0x3008` during initialization. Espressif's
+[register definitions](https://github.com/espressif/esp32-camera/blob/master/sensors/private_include/ov3660_regs.h)
+identify bit 7 as reset and bit 6 as software power down. The
+[upstream sequence](https://github.com/espressif/esp32-camera/blob/master/sensors/private_include/ov3660_settings.h)
+agrees. The linked setter at `0x42032bcc` performs a masked read-modify-write.
+
+For task 1.2, confirm OV3660 identity and a valid awake read first.
+After all frames return, pause the receiver in both arms. Keep XCLK
+running. In B alone, set bit 6 (mask `0x40`) and restore its saved clear
+state to wake. Preserve the other bits and never replay reset. Bound
+each transition, check return codes and read back the register. Verify
+output activity separately and require fresh valid JPEGs with advancing
+post-resume timestamps. A failed or unverifiable transition leaves the
+comparison inconclusive. The [link diagnostic](src/diagnostics.cpp)
+calls the private `cam_stop()` after draining frames. Its pause establishes
+neither sensor standby nor wake.
+
+**Bench access.** [Camera configuration](include/camera_config.h) leaves
+PWDN and RESET at `-1`. No hardware control pin is assigned for either.
+SCCB uses GPIO4/5 (SDA/SCL), XCLK GPIO15 at 20 MHz, VSYNC GPIO6,
+PCLK GPIO13 and HREF GPIO7. These are signal assignments only.
+The teacher confirmed the following equipment. Physical test points,
+probe connections and analyzer input compatibility still need verification.
+
+| Instrument | Planned use | Limits |
+| --- | --- | --- |
+| Generic 8-channel USB logic analyzer, rated 24 MHz | Record VSYNC on GPIO6 before pause, throughout both pause conditions and after wake. Add HREF on GPIO7 if accessible. | First confirm pulses during active capture. A flat trace without a working control is inconclusive. Avoid inferring PCLK inactivity from undersampling or measuring 20 MHz XCLK with this analyzer. |
+| [JYE Tech DSO 062](https://jyetech.com/Products/LcdScope/e062C.php), one channel | Look for dips on the local 3.3 V rail, then repeat on the USB input with the same setup. | 1 MHz bandwidth and up to 2 MSa/s in real time. The 20 MSa/s equivalent-time rating applies to repetitive signals. Fast dips can escape detection, and separate runs cannot establish simultaneous rail behavior. |
+| Agilent U3401A dual-display bench multimeter | Record steady input and local rail voltages by phase. | A steady reading cannot exclude brief dips. |
+
+**Netbook.** The Linux netbook ran Python 3 and ping. R13 boot
+`055f382c` returned 241 successful `iw` station samples with
+[`collect.py collect <new-file.jsonl> --link`](COLLECTION.md#link-and-capture-pause). Zero
+reported client retries have uncertain coverage. AP retries were unavailable.
+The teacher has full administrator access. The current power saving
+state and adapter support for changing it remain unverified. Before a client
+comparison, identify the associated interface with `iw dev`, save
+`iw dev <interface> get power_save` after joining and verify each change
+after reassociation. Restore and recheck the saved state with
+`sudo iw dev <interface> set power_save <on|off>` and the same query.
+Skip changes if the original state cannot be read or restored.
+See the [Linux iw guide](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html).
+
+**Independent builds and rollback.** Both commands passed from this
+directory with private local Wi-Fi settings and separate build trees.
+
+```sh
+env PLATFORMIO_BUILD_DIR=.pio/verify11-goouuu-s3-n16r8 pio run -e goouuu-s3-n16r8
+env PLATFORMIO_BUILD_DIR=.pio/verify11-camera-link pio run -e camera-link
+```
+
+The viewer ELF identified 0.4.1-r7 with project objects `main.cpp` and
+`network.cpp`. The link ELF identified `camera-link` v2 with only
+`diagnostics.cpp`. No upload or client change was made. The last confirmed
+installation remains the R14 viewer. After a diagnostic, stop the logger,
+keep rover power disconnected and follow the
+[viewer rollback](#upload-and-restore-the-default-viewer) on the verified
+TTL USB port. Check the startup banner, OV3660 VGA JPEG, channel 11 and
+viewer page. Log any failed recovery separately.
+
+### Paired sensor diagnostic
+
+**2026-12-22 · Task 1.2 · Host and build verification only.**
+Build `camera-sensor` v1 separately. The last confirmed installation is
+still the R14 viewer. No upload, probe connection or netbook change
+was made. Use the [viewer rollback](#upload-and-restore-the-default-viewer)
+after bench testing.
+
+Select `A` (receiver stopped, sensor running) or `B` (receiver stopped,
+sensor in software standby) over TTL USB at 115200 with a newline before
+the AP starts. Selection lasts one boot. Keep the [fixed conditions](#next-test)
+for AB, BA, AB. Both arms use the link target's channel 1 single-client
+WPA2 AP, VGA sensor JPEG 12, one PSRAM buffer, WHEN_EMPTY and 20 MHz XCLK.
+One POST to `/start` starts the board clock. The waiting page identifies
+`sensor_trial=A` or `sensor_trial=B`. The old link collector deadline
+does not cover recovery.
+
+Each of off, idle, active, paused and recovery lasts 60 seconds.
+Draining, waking and finishing are separate transitions. Both arms allow
+500 ms from the start of each register transition to readback. Only B
+writes bit 6. USB records decimal register values (2 awake, 66 standby),
+write status and cumulative rising VSYNC edges on GPIO6 via the
+[ESP32-S3 pulse counter](https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32s3/api-reference/peripherals/pcnt.html).
+The counter runs independently of camera receiver interrupts. Cross-check
+the signal with the analyzer where accessible. The pause count brackets
+the measured window, including worker notification latency. Require zero
+additional edges for B and at least 60 for A. This checks activity only,
+without measuring supply or radio interference.
+
+Active and recovery each require advancing VSYNC and at least two fresh
+VGA JPEGs. The worker decodes the first two accepted frames in each window
+and checks JPEG format, dimensions and boundary markers throughout.
+Decode time is included. USB reports one-second gaps and errors even
+during blocked acquisition. `result=recovered` only establishes the
+transition checks. Review all windows for stalls separately.
+Treat missing terminal logs, resets, `result=inconclusive`, or conflicting
+probe evidence as incomplete. Preserve the log and cold boot before
+retrying, since a failed write or readback can leave sensor state unknown.
+
+From this directory the following checks passed, along with the other
+five C++ host programs and ten Python tests.
+
+```sh
+pio run -e camera-sensor -e camera-link -e goouuu-s3-n16r8
+g++ -std=c++11 -Wall -Wextra -Werror -Iinclude test/test_sensor_trial.cpp -o .pio/test_sensor_trial
+.pio/test_sensor_trial
+```
+
+The [host tests](test/test_sensor_trial.cpp) simulate both arms, absent
+controls, failed writes and readbacks, missing pulses, timeouts, rejected
+JPEGs, stale timestamps, frame returns and recovery. They use a simulated
+decoder. Actual SCCB, pulse counting and JPEG decoding need board evidence.
 
 ### Return to the FPV baseline
 
@@ -45,7 +177,7 @@ pause, yet both boots had paused HTTP timeouts. That leaves sensor
 output, local supply behavior and link conditions unresolved.
 
 This is a proposed extension to [camera-link](COLLECTION.md#link-and-capture-pause).
-The current build provides the control only. R13 proposed full sensor
+The R13 link build provides the control only. R13 proposed full sensor
 power removal. Software standby is a narrower first test that keeps
 the USB wiring and board supply unchanged.
 

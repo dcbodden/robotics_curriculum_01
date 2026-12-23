@@ -21,6 +21,10 @@ extern "C" void cam_start(void);
 #endif
 #include "diagnostic_run.h"
 #include "wifi_settings.h"
+#ifdef SENSOR_TRIAL
+#include "sensor_bench.h"
+extern "C" void cam_start(void);
+#endif
 #ifdef LINK_TRIAL
 #include "link_trial.h"
 extern "C" void cam_stop(void);
@@ -99,6 +103,56 @@ void logHeap(const char* stage) {
 }
 #endif
 
+#ifdef SENSOR_TRIAL
+bool armB;
+
+bool captureWindow(Phase expected) {
+  // Exclude queued frames, including any produced before the wake boundary.
+  sensor_trial::Progress progress(esp_timer_get_time());
+  const int before = sensor_trial::pulses();
+  while (phase.load() == expected) {
+    auto sample = sensor_trial::jpegSample(esp_camera_fb_get(), esp_camera_fb_return,
+        PIXFORMAT_JPEG, [&](const camera_fb_t& frame) {
+          return progress.fresh >= 2 || sensor_trial::decode(frame);
+        });
+    const auto now = esp_timer_get_time();
+    if (sample.timestampUs > now) sample.bytes = 0;
+    portENTER_CRITICAL(&metricsLock);
+    if (phase.load() == expected) {
+      metrics.record(sample);
+      progress.observe(sample, now);
+    }
+    portEXIT_CRITICAL(&metricsLock);
+    delay(1);
+  }
+  // No frame is outstanding. Keep XCLK and the sensor configuration intact.
+  cam_stop();
+  const int after = sensor_trial::pulses();
+  Serial.printf("boot=%08x ms=%u window=%s fresh_jpeg=%u last_us=%lld vsync_start=%d vsync_end=%d\n",
+                boot, millis(), name(expected), progress.fresh, progress.lastUs, before, after);
+  return progress.verified(before, after);
+}
+
+bool sensorRun(sensor_trial::Device& device) {
+  if (!captureWindow(Active) || phase != Draining) return false;
+  if (!sensor_trial::transition(device, armB, true)) return false;
+  const int before = sensor_trial::pulses();
+  if (before < 2 || phase != Draining) return false;
+  worker = Parked;
+  if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(durationMs + workerTimeoutMs))) return false;
+  const int after = sensor_trial::pulses();
+  const bool verified = sensor_trial::pauseVerified(armB, before, after);
+  Serial.printf("boot=%08x ms=%u window=paused vsync_start=%d vsync_end=%d output_verified=%d\n",
+                boot, millis(), before, after, verified);
+  // Attempt the normal wake even if VSYNC evidence is missing.
+  if (!sensor_trial::transition(device, armB, false) || phase != Waking) return false;
+  cam_start();
+  worker = Awake;
+  if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(workerTimeoutMs))) return false;
+  return captureWindow(Recovery) && phase == Finishing && verified;
+}
+#endif
+
 void capture(void*) {
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 #ifdef RESTART_TRIAL
@@ -129,6 +183,16 @@ void capture(void*) {
   link_trial::camera = xTaskGetHandle("cam_task");
   Serial.printf("boot=%08x camera_found=%d\n", boot, !!link_trial::camera.load());
 #endif
+#ifdef SENSOR_TRIAL
+  sensor_trial::Device device{sensor, boot};
+  if (!device.available() || device.read() != sensor_trial::awake ||
+      !sensor_trial::startCounter(config.pin_vsync)) {
+    Serial.printf("boot=%08x FAIL stage=sensor_control\n", boot);
+    worker = Error;
+    vTaskDelete(nullptr);
+    return;
+  }
+#endif
   worker = Ready;
   // Wait through the entire initialized phase without taking a frame.
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -146,6 +210,9 @@ void capture(void*) {
   worker = Released;
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 #endif
+#ifdef SENSOR_TRIAL
+  worker = sensorRun(device) ? Stopped : Error;
+#else
   while (phase.load() == Active) {
     auto* frame = esp_camera_fb_get();
     Sample sample;
@@ -182,6 +249,7 @@ void capture(void*) {
   Serial.printf("boot=%08x capture=stopped\n", boot);
 #endif
   worker = Stopped;
+#endif
   vTaskDelete(nullptr);
 }
 
@@ -192,6 +260,9 @@ esp_err_t statusPage(httpd_req_t* request) {
            boot, name(current), current == Waiting ?
            "<form method=post action=/start><button>Start test</button></form>" : "");
 #ifdef LINK_TRIAL
+#ifdef SENSOR_TRIAL
+  strlcat(body, armB ? " sensor_trial=B" : " sensor_trial=A", sizeof(body));
+#endif
   if (current == Waiting) strlcat(body, " link_trial=1", sizeof(body));
 #endif
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
@@ -209,6 +280,19 @@ esp_err_t startRun(httpd_req_t* request) {
 
 bool startBench() {
   if (!psramFound()) return false;
+#ifdef SENSOR_TRIAL
+  for (;;) {
+    Serial.printf("boot=%08x select=A|B\n", boot);
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+    if (command == "A" || command == "B") {
+      armB = command == "B";
+      break;
+    }
+  }
+  Serial.printf("boot=%08x arm=%c settle_ms=%u vsync_gpio=%d\n", boot,
+                armB ? 'B' : 'A', sensor_trial::settleMs, cameraConfig().pin_vsync);
+#endif
 #ifdef MEMORY_TRIAL
   // All profiles start from the same direct VGA control on a fresh boot.
   constexpr const char* choices[] = {"vga-psram", "qvga-psram", "qvga-dram",
@@ -289,6 +373,9 @@ void setup() {
   if (!diagnostic::startup(Serial, boot, wifi_settings::error, startBench)) {
     WiFi.mode(WIFI_OFF);
     phase = diagnostic::Failed;
+#ifdef SENSOR_TRIAL
+    Serial.printf("boot=%08x result=inconclusive stage=startup\n", boot);
+#endif
     if (!wifi_settings::error[0]) Serial.printf("boot=%08x FAIL stage=bench\n", boot);
   }
 }
@@ -297,14 +384,19 @@ void loop() {
   using namespace diagnostic;
   const Phase current = phase.load();
   const uint32_t now = millis();
+#ifdef SENSOR_TRIAL
+  const Phase target = sensor_trial::advance(current, now - phaseStart, worker.load());
+#else
   const Phase target = next(current, now - phaseStart, worker.load(), paired, pauseAfterCapture);
-  const bool measured = current == Off || current == Idle || current == Active || current == Paused;
+#endif
+  const bool capturing = current == Active || current == Recovery;
+  const bool measured = current == Off || current == Idle || capturing || current == Paused;
   const bool due = measured && (now - phaseStart >= nextReport || target != current);
   if (due || target != current) {
     Window window;
     portENTER_CRITICAL(&metricsLock);
     const int64_t us = esp_timer_get_time();
-    if (due) window = metrics.snapshot(now, us, current == Active);
+    if (due) window = metrics.snapshot(now, us, capturing);
     if (target != current) {
       phase = target;
       metrics.begin(now, us);
@@ -321,6 +413,12 @@ void loop() {
   }
   if (target != current) {
     nextReport = 1000;
+#ifdef SENSOR_TRIAL
+    if (target == Waking || target == Recovery) xTaskNotifyGive(consumer);
+    if (target == Failed || target == Done)
+      Serial.printf("boot=%08x arm=%c result=%s stage=%s\n", boot, armB ? 'B' : 'A',
+                    target == Failed ? "inconclusive" : "recovered", name(current));
+#endif
     if (target == Initializing || target == Holding || target == Active) xTaskNotifyGive(consumer);
     Serial.printf("boot=%08x ms=%u phase=%s previous=%s elapsed_ms=%u\n",
                   boot, now, name(target), name(current), current == Requested ? 0 : now - phaseStart);

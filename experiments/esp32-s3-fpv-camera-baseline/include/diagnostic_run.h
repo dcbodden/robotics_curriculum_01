@@ -2,10 +2,10 @@
 #include <stdint.h>
 
 namespace diagnostic {
-enum Phase { Waiting, Requested, Off, Initializing, Idle, Holding, Active, Draining, Paused, Done, Failed };
+enum Phase { Waiting, Requested, Off, Initializing, Idle, Holding, Active, Draining, Paused, Done, Failed, Waking, Recovery, Finishing };
 inline const char* name(Phase phase) {
   static const char* const names[] = {
-    "waiting", "requested", "off", "initializing", "idle", "holding", "active", "draining", "paused", "done", "failed"
+    "waiting", "requested", "off", "initializing", "idle", "holding", "active", "draining", "paused", "done", "failed", "waking", "recovery", "finishing"
   };
   return names[phase];
 }
@@ -13,7 +13,7 @@ inline const char* name(Phase phase) {
 constexpr uint32_t durationMs = 60000;
 constexpr uint32_t workerTimeoutMs = 10000;
 
-enum Worker { Pending, Ready, Released, Error, Stopped };
+enum Worker { Pending, Ready, Released, Error, Stopped, Parked, Awake };
 
 inline Phase next(Phase phase, uint32_t elapsed, Worker worker, bool paired = false, bool pause = false) {
   switch (phase) {
@@ -37,7 +37,9 @@ inline Phase next(Phase phase, uint32_t elapsed, Worker worker, bool paired = fa
 
 template<class Log, class Start>
 bool startup(Log& log, unsigned boot, const char* error, Start start) {
-#ifdef LIGHT_TRIAL
+#ifdef SENSOR_TRIAL
+  log.printf("firmware=camera-sensor version=1 boot=%08x\n", boot);
+#elif defined(LIGHT_TRIAL)
   log.printf("firmware=camera-light version=1 boot=%08x\n", boot);
 #elif defined(LINK_TRIAL)
   log.printf("firmware=camera-link version=2 boot=%08x\n", boot);
