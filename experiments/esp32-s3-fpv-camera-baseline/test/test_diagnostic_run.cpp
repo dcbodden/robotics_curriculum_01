@@ -61,6 +61,10 @@ int main() {
   assert(next(Draining, 500, Ready) == Draining);
   assert(next(Draining, 10000, Ready) == Failed);
   assert(next(Draining, 500, Stopped) == Done);
+  assert(next(Draining, 500, Stopped, false, true) == Paused);
+  assert(next(Draining, 10000, Ready, false, true) == Failed);
+  assert(next(Paused, 59999, Stopped) == Paused);
+  assert(next(Paused, 60000, Stopped) == Done);
   assert(next(Done, 999999, Stopped) == Done);
   assert(next(Failed, 999999, Ready) == Failed);
 }

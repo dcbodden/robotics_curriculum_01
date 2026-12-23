@@ -15,9 +15,19 @@ extern "C" void cam_stop(void);
 extern "C" void cam_start(void);
 #else
 #include "camera_config.h"
+#ifdef MEMORY_TRIAL
+#include <soc/soc_memory_types.h>
+#endif
 #endif
 #include "diagnostic_run.h"
 #include "wifi_settings.h"
+#ifdef LINK_TRIAL
+#include "link_trial.h"
+extern "C" void cam_stop(void);
+constexpr bool pauseAfterCapture = true;
+#else
+constexpr bool pauseAfterCapture = false;
+#endif
 
 namespace {
 using namespace diagnostic;
@@ -47,9 +57,15 @@ void report(Phase current, uint32_t now, const Window& w) {
   constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
   Serial.printf("boot=%08x ms=%u phase=%s elapsed_ms=%u window_ms=%u "
                 "fresh=%u stale=%u errors=%u fps=%.2f jpeg_bytes=%u min_bytes=%u max_bytes=%u "
+#ifdef LIGHT_TRIAL
+                "intervals=%u interval_sum_us=%u min_interval_us=%u max_interval_us=%u "
+#endif
                 "max_gap_us=%u core0_ms=%u core1_ms=%u free_internal=%u largest_internal=%u\n",
                 boot, now, name(current), now - phaseStart, w.elapsedMs,
                 w.fresh, w.stale, w.errors, w.fps(), w.bytes, w.minBytes, w.maxBytes,
+#ifdef LIGHT_TRIAL
+                w.intervals, w.intervalSumUs, w.minIntervalUs, w.maxIntervalUs,
+#endif
                 w.maxGapUs, w.wakeMs[0], w.wakeMs[1],
                 heap_caps_get_free_size(caps), heap_caps_get_largest_free_block(caps));
 }
@@ -71,14 +87,35 @@ struct TrialCamera {
 constexpr bool paired = false;
 #endif
 
+#ifdef MEMORY_TRIAL
+camera_config_t config = cameraConfig();
+const char* arm;
+
+void logHeap(const char* stage) {
+  const auto internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  Serial.printf("boot=%08x heap=%s internal_free=%u internal_largest=%u psram_free=%u dma_largest=%u\n",
+                boot, stage, heap_caps_get_free_size(internal), heap_caps_get_largest_free_block(internal),
+                heap_caps_get_free_size(MALLOC_CAP_SPIRAM), heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+}
+#endif
+
 void capture(void*) {
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 #ifdef RESTART_TRIAL
   if (!initializeReferenceCamera()) {
     Serial.printf("boot=%08x FAIL stage=camera\n", boot);
 #else
+#ifdef MEMORY_TRIAL
+  logHeap("before");
+#else
   const auto config = cameraConfig();
+#endif
   const auto result = esp_camera_init(&config);
+#ifdef MEMORY_TRIAL
+  logHeap("after");
+  Serial.printf("boot=%08x init_result=%s\n", boot, esp_err_to_name(result));
+  bool reported = false;
+#endif
   auto* sensor = result == ESP_OK ? esp_camera_sensor_get() : nullptr;
   if (!sensor || sensor->id.PID != OV3660_PID) {
     Serial.printf("boot=%08x FAIL stage=camera init=%d pid=%04x\n",
@@ -88,6 +125,10 @@ void capture(void*) {
     vTaskDelete(nullptr);
     return;
   }
+#ifdef LINK_TRIAL
+  link_trial::camera = xTaskGetHandle("cam_task");
+  Serial.printf("boot=%08x camera_found=%d\n", boot, !!link_trial::camera.load());
+#endif
   worker = Ready;
   // Wait through the entire initialized phase without taking a frame.
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -106,12 +147,40 @@ void capture(void*) {
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 #endif
   while (phase.load() == Active) {
-    const Sample sample = takeSample(esp_camera_fb_get(), esp_camera_fb_return);
+    auto* frame = esp_camera_fb_get();
+    Sample sample;
+#ifdef MEMORY_TRIAL
+    if (!reported && frame && frame->buf && frame->len) {
+      const bool external = esp_ptr_external_ram(frame->buf);
+      const bool internal = esp_ptr_in_dram(frame->buf);
+      const unsigned width = frame->width, height = frame->height;
+      const bool vga = config.frame_size == FRAMESIZE_VGA;
+      const bool valid = width == (vga ? 640 : 320) && height == (vga ? 480 : 240) &&
+                         (config.fb_location == CAMERA_FB_IN_PSRAM ? external : internal);
+      sample = takeSample(frame, esp_camera_fb_return);
+      Serial.printf("boot=%08x observed=%ux%u location=%s%s\n", boot, width, height,
+                    external ? "psram" : internal ? "dram" : "unknown", valid ? "" : " FAIL stage=frame");
+      if (!valid) {
+        worker = Error;
+        vTaskDelete(nullptr);
+        return;
+      }
+      reported = true;
+    } else
+#endif
+    {
+      sample = takeSample(frame, esp_camera_fb_return);
+    }
     portENTER_CRITICAL(&metricsLock);
     if (phase.load() == Active) metrics.record(sample);
     portEXIT_CRITICAL(&metricsLock);
     delay(1);
   }
+#ifdef LINK_TRIAL
+  // The consumer has returned every frame. Keep sensor and Wi-Fi initialized.
+  cam_stop();
+  Serial.printf("boot=%08x capture=stopped\n", boot);
+#endif
   worker = Stopped;
   vTaskDelete(nullptr);
 }
@@ -122,6 +191,9 @@ esp_err_t statusPage(httpd_req_t* request) {
   snprintf(body, sizeof(body), "<h1>Camera diagnostics</h1>boot=%08x phase=%s%s",
            boot, name(current), current == Waiting ?
            "<form method=post action=/start><button>Start test</button></form>" : "");
+#ifdef LINK_TRIAL
+  if (current == Waiting) strlcat(body, " link_trial=1", sizeof(body));
+#endif
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
   return httpd_resp_sendstr(request, body);
 }
@@ -137,7 +209,25 @@ esp_err_t startRun(httpd_req_t* request) {
 
 bool startBench() {
   if (!psramFound()) return false;
-#ifdef RESTART_TRIAL
+#ifdef MEMORY_TRIAL
+  // All profiles start from the same direct VGA control on a fresh boot.
+  constexpr const char* choices[] = {"vga-psram", "qvga-psram", "qvga-dram",
+                                     "qvga-16mhz", "vga-jpeg15", "vga-jpeg20"};
+  while (!arm) {
+    Serial.printf("boot=%08x select=", boot);
+    for (auto choice : choices) Serial.printf("%s%s", choice == choices[0] ? "" : "|", choice);
+    Serial.println();
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+    for (auto choice : choices)
+      if (command == choice) arm = choice;
+  }
+  if (!strncmp(arm, "qvga-", 5)) config.frame_size = FRAMESIZE_QVGA;
+  if (!strcmp(arm, "qvga-dram")) config.fb_location = CAMERA_FB_IN_DRAM;
+  if (!strcmp(arm, "qvga-16mhz")) config.xclk_freq_hz = 16000000;
+  if (!strcmp(arm, "vga-jpeg15")) config.jpeg_quality = 15;
+  if (!strcmp(arm, "vga-jpeg20")) config.jpeg_quality = 20;
+#elif defined(RESTART_TRIAL)
   // Select one immutable arm before advertising the AP. No NVS state.
   for (;;) {
     Serial.printf("boot=%08x select=control|restart\n", boot);
@@ -157,6 +247,9 @@ bool startBench() {
       ap.ap.channel != 1 || ap.ap.max_connection != 1 ||
       WiFi.softAPIP() != IPAddress(192,168,4,1)) return false;
 
+#ifdef LINK_TRIAL
+  if (!link_trial::start(boot)) return false;
+#endif
   httpd_handle_t server = nullptr;
   httpd_config_t options = HTTPD_DEFAULT_CONFIG();
   httpd_uri_t page = {"/", HTTP_GET, statusPage, nullptr};
@@ -174,7 +267,12 @@ bool startBench() {
     httpd_stop(server);
     return false;
   }
-#ifdef RESTART_TRIAL
+#ifdef MEMORY_TRIAL
+  Serial.printf("boot=%08x arm=%s jpeg=%s quality=%d xclk_hz=%d buffers=%u memory=%s grab=when_empty dma_max=%u\n",
+                boot, arm, config.frame_size == FRAMESIZE_VGA ? "640x480" : "320x240",
+                config.jpeg_quality, config.xclk_freq_hz, config.fb_count,
+                config.fb_location == CAMERA_FB_IN_PSRAM ? "psram" : "dram", CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX);
+#elif defined(RESTART_TRIAL)
   Serial.printf("boot=%08x arm=%s hold_target_ms=%u jpeg=640x480 quality=10 xclk_hz=%u buffers=2 memory=psram grab=latest\n",
                 boot, restartCapture ? "restart" : "control", holdMs, REFERENCE_XCLK_HZ);
 #else
@@ -199,8 +297,8 @@ void loop() {
   using namespace diagnostic;
   const Phase current = phase.load();
   const uint32_t now = millis();
-  const Phase target = next(current, now - phaseStart, worker.load(), paired);
-  const bool measured = current == Off || current == Idle || current == Active;
+  const Phase target = next(current, now - phaseStart, worker.load(), paired, pauseAfterCapture);
+  const bool measured = current == Off || current == Idle || current == Active || current == Paused;
   const bool due = measured && (now - phaseStart >= nextReport || target != current);
   if (due || target != current) {
     Window window;
@@ -212,6 +310,9 @@ void loop() {
       metrics.begin(now, us);
     }
     portEXIT_CRITICAL(&metricsLock);
+#ifdef LINK_TRIAL
+    link_trial::snapshot(boot, now, name(current), due);
+#endif
     if (due) {
       report(current, now, window);
       // Anchor to phase start and never invent samples for missed deadlines.

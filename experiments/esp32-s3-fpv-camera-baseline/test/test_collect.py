@@ -57,6 +57,19 @@ class Results(unittest.TestCase):
         self.assertEqual(result["phases"]["uncertain"]["lost"], 1)
         self.assertEqual(result["phases"]["uncertain"]["timeouts"], 1)
 
+    def test_link(self):
+        fields = collect.station_stats("Station hidden\n signal: -46 dBm\n tx retries: 34\n tx failed: 2")
+        self.assertEqual(fields, dict(signal=-46, tx_retries=34, tx_failed=2))
+        def sample(ms, n):
+            return dict(kind="link", result="ok", start_ms=ms, end_ms=ms+5, tx_retries=n)
+        data = summary(probe(0, "active"), sample(40, 1), probe(100, "active"),
+                       sample(150, 30), probe(200, "paused"), sample(230, 42),
+                       sample(240, 48), sample(250, 0), probe(300, "paused"))
+        self.assertIsNone(data["links"]["active"]["tx_retries"])
+        self.assertEqual(data["links"]["paused"]["tx_retries"], 6)
+        self.assertIsNone(data["links"]["paused"]["signal_dbm"])
+        self.assertEqual(data["links"]["paused"]["samples"], 3)
+
     def test_reset(self):
         result = summary(probe(0), probe(500, "waiting", "12345678"))
         self.assertEqual(result["terminal"], "reset")
@@ -80,6 +93,19 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         with patch.object(asyncio, "open_connection", return_value=(reader, writer)):
             self.assertEqual(await collect.http(), dict(result="ok", boot=BOOT, phase="idle"))
         writer.close.assert_called_once()
+
+    async def test_auto_link(self):
+        log = io.StringIO()
+        responses = [dict(result="ok", phase="waiting", boot=BOOT, link_trial=True),
+                     dict(result="ok"), dict(result="ok", phase="paused", boot=BOOT),
+                     dict(result="ok", phase="done", boot=BOOT)]
+        with patch.object(collect, "http", side_effect=responses), \
+             patch.object(collect, "ping", return_value=dict(result="ok")), \
+             patch.object(collect, "link", return_value=dict(result="unavailable")):
+            await collect.collect(log)
+        rows = list(map(json.loads, log.getvalue().splitlines()))
+        self.assertTrue(any(r["kind"] == "link" for r in rows))
+        self.assertEqual(collect.summarize(rows)["terminal"], "done")
 
     async def test_ping_during_http_stall(self):
         log = io.StringIO()

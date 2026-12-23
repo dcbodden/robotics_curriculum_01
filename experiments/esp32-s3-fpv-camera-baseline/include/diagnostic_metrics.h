@@ -22,6 +22,9 @@ struct Window {
   uint32_t fresh = 0, stale = 0, errors = 0;
   uint32_t bytes = 0, minBytes = 0, maxBytes = 0;
   uint32_t maxGapUs = 0;
+#ifdef LIGHT_TRIAL
+  uint32_t intervals = 0, intervalSumUs = 0, minIntervalUs = 0, maxIntervalUs = 0;
+#endif
   uint32_t wakeMs[2] = {};
   uint32_t elapsedMs = 0;
 
@@ -31,6 +34,9 @@ struct Window {
 class Metrics {
   Window counts;
   int64_t lastUs = 0;
+#ifdef LIGHT_TRIAL
+  bool haveFrame = false;
+#endif
   uint32_t since = 0;
 
   void observeGap(int64_t timestampUs) {
@@ -43,6 +49,9 @@ class Metrics {
     counts = {};
     since = now;
     lastUs = startUs;
+#ifdef LIGHT_TRIAL
+    haveFrame = false;
+#endif
   }
 
   void wake(unsigned core, uint32_t ms) {
@@ -55,6 +64,17 @@ class Metrics {
     } else if (sample.timestampUs <= lastUs) {
       ++counts.stale;
     } else {
+#ifdef LIGHT_TRIAL
+      // Count only completed frame-to-frame intervals, even across snapshots.
+      if (haveFrame) {
+        const auto dt = uint32_t(sample.timestampUs - lastUs);
+        if (!counts.intervals || dt < counts.minIntervalUs) counts.minIntervalUs = dt;
+        if (dt > counts.maxIntervalUs) counts.maxIntervalUs = dt;
+        counts.intervalSumUs += dt;
+        ++counts.intervals;
+      }
+      haveFrame = true;
+#endif
       observeGap(sample.timestampUs);
       lastUs = sample.timestampUs;
       if (!counts.fresh || sample.bytes < counts.minBytes) counts.minBytes = sample.bytes;

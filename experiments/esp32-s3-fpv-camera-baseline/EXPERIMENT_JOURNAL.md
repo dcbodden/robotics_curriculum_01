@@ -2,20 +2,119 @@
 
 ## Resume here
 
-**2026-12-22 · Task 3.1 results.** The six completed trials used
-[reference-camera-pairs v1](COLLECTION.md#matched-restart-trials).
-See the [paired trial log](#r10--2026-12-21--matched-restart-trials)
-for matched boot IDs and netbook evidence. Restart failed the latency screen in all three pairs. Next, task 3.2 isolates resolution and memory placement. The original
-[R09](#r09--2026-12-21--single-buffer-vga-control) first failed network
-screening during initialized idle.
-[FPV task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md)
-remains open.
+**2026-12-22 · Investigation handoff · Unresolved.** No VGA profile
+qualified. [FPV baseline task 4.1](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md#4-video-and-browser-controls)
+remains open. The first recurring failure was delayed network responses
+after sensor initialization, before streaming. Start with the
+[paused capture versus sensor standby comparison](#next-test) below.
 
-Use the [investigation design](../../openspec/changes/investigate-esp32-s3-camera-network-performance/design.md)
-for screening criteria and the [performance plan](PERFORMANCE_PLAN.md)
-for subsequent comparisons. The [performance notes](CameraPerformanceNotes.txt)
-suggest hypotheses. Neither shared core placement nor PSRAM use establishes
-the cause of the stalls.
+### Return to the FPV baseline
+
+The [VGA review](#vga-screening-review) matched 14 complete channel 1
+boots to netbook logs. Camera-off HTTP p95 was 11.06–26.84 ms with no
+lost pings. Initialized idle p95 was 106.38–1,958.56 ms. All 14 missed
+the 100 ms target and 12 had idle ping loss. Active capture missed
+the latency target on 13 boots. The exception, R13 `055f382c`, captured
+10.10 FPS with a 1.261 s gap despite active HTTP p95 of 78.39 ms.
+See the [live test limitations](#live-vga-assessment) and
+[sender decision](#sender-review). We have no qualified stream,
+displayed rate or glass-to-glass latency.
+
+**Last verified installation** following R14 was the default
+`goouuu-s3-n16r8` viewer 0.4.1-r7 on the replacement board. USB startup
+confirmed OV3660 VGA JPEG, channel 11 and the viewer URL. Use the
+[rollback procedure](#upload-and-restore-the-default-viewer) after any
+diagnostic. No firmware was changed during this review.
+
+Before recommending a remedy, repeat the same candidate and control
+under the [investigation criteria](../../openspec/changes/investigate-esp32-s3-camera-network-performance/design.md#separate-the-clocks-and-workloads).
+Require three complete passing cold boots and repeat on channel 11.
+Then check 60 seconds of live VGA motion, fullscreen, second-request
+rejection without interrupting motion, stop and reconnect. Leave profile
+selection, ten-minute qualification and the
+[representative power workload](../../openspec/changes/add-esp32-s3-fpv-camera-baseline/tasks.md#6-profile-qualification-and-handoff)
+pending. Continue on TTL USB only.
+
+### Next test
+
+**Does network response recover when the OV3660 stops producing
+output while ESP32 capture remains paused?** R04's clock-only test
+stayed responsive. R13 stopped the receiver with `cam_stop()` but
+left the sensor configured. No camera task ticks were sampled during
+pause, yet both boots had paused HTTP timeouts. That leaves sensor
+output, local supply behavior and link conditions unresolved.
+
+This is a proposed extension to [camera-link](COLLECTION.md#link-and-capture-pause).
+The current build provides the control only. R13 proposed full sensor
+power removal. Software standby is a narrower first test that keeps
+the USB wiring and board supply unchanged.
+
+1. Use the [fixed bench setup](#repeatable-conditions-for-new-runs).
+   Keep direct VGA, sensor JPEG 12, 20 MHz XCLK, one PSRAM buffer,
+   WHEN_EMPTY, channel 1, netbook power mode, lighting and cable
+   placement fixed. Retain the 60 s off, idle and active phases.
+2. After all frames return, stop capture on both arms. In A leave
+   the configured sensor running. In B request verified OV3660 software
+   standby. Keep the driver allocated and XCLK unchanged. Compare
+   equal 60 s paused windows. Run three cold-boot pairs in AB, BA, AB
+   order to distinguish a repeatable effect from drift.
+3. Verify standby support and recovery for the pinned driver before
+   implementing B. PWDN and RESET are unassigned in
+   [cameraConfig](include/camera_config.h). Confirm the sensor state
+   by readback and check VSYNC or PCLK activity in both arms. A quiet
+   bus is distinct from removing sensor power. If the states cannot be
+   distinguished, record an inconclusive comparison. Resume capture
+   and verify advancing timestamps separately after the timed pause.
+4. Record boot IDs, HTTP failures, slow counts and p95, ping loss,
+   signal on both ends, retry counter coverage, disconnects, wake gaps
+   and task samples. Compare each pair's paused HTTP p95, timeout
+   count and ping loss against its own camera-off baseline. Keep
+   incomplete pairs separate. Where instrumentation permits, correlate local
+   3.3 V rail transients with phase changes and stalls. Changing USB
+   cables and supplies in R05 left this rail unmeasured.
+5. If A repeatedly stalls and B recovers, investigate sensor activity
+   and rail noise separately before assigning a cause. If both stall,
+   compare netbook power saving on and off with the same firmware and
+   verify the client setting after each reconnect. If neither stalls,
+   reproduce the original failure first. Standby cannot deliver video
+   and is useful only for diagnosis.
+
+### CameraPerformanceNotes review
+
+Rechecked [CameraPerformanceNotes.txt](CameraPerformanceNotes.txt)
+against the installed SDK and R01–R14. The notes combine several
+changes in each proposed baseline. Keep the following comparisons
+independent.
+
+| Idea | Evidence and remaining test |
+| --- | --- |
+| PSRAM bandwidth, DMA and cache | R11 verified actual frame location. Moving QVGA to internal DRAM preserved about 13.85 FPS but failed the network screen. The 20 MHz driver used separate DMA storage. PSRAM is already 80 MHz. Bus traffic and cache misses are unmeasured. If traces implicate memory, compare 32 and 64 byte cache lines in isolated SDK builds with verified configuration. |
+| Clock and PLL | R01 still stalled at 10 MHz. R12 at 16 MHz switched the DMA path and returned zero fresh QVGA frames with 12 acquisition errors. Check PCLK, VSYNC and driver overflow reporting before revisiting PLL settings. A clock-only conclusion would require holding the DMA path fixed. |
+| Buffer count and grab policy | R10's two-buffer LATEST reference achieved about 27.7 capture FPS but failed networking. It also changed initialization, JPEG setting and sensor adjustments. The [controlled buffer comparison](PERFORMANCE_PLAN.md#2-change-one-setting-per-comparison) remains untested. Once networking is stable, compare one and two WHEN_EMPTY buffers, then two at LATEST. |
+| Task placement and interrupts | The diagnostic consumer already runs on core 1. R13 confirmed camera, Wi-Fi and TCP/IP samples on core 0 with over 95% idle samples. Short interrupt bursts remain possible. Trace timing before changing camera affinity. |
+| Image format, size and integrity | Direct VGA uses sensor JPEG. R11 reduced bytes at QVGA without fixing stalls. R12 JPEG 15 saved 9% with little rate change. JPEG 20 averaged 46,676 bytes and just 1.22 FPS. Check JPEG boundaries, decoded dimensions and first decode failure on sampled frames in a separate run. A fresh timestamp alone cannot establish a valid image. Defer SVGA/XGA until VGA is reliable. |
+| Exposure and gain | R14 dim capture slowed mainly in the final 20 seconds. Both room and display brightness changed. Repeat with fixed display brightness and vary only ambient light, logging exposure, gain and frame timing before applying overrides. See the driver check below. |
+| Power and radio | Local rail droop remains open. R13 saw a signal dip on both devices while paused. The client retry count stayed zero even with a transmit failure. AP retries were unavailable. The [ESP-IDF 4.4.7 Wi-Fi guide](https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32s3/api-guides/wifi.html#station-sleep) describes modem sleep for station mode. The ESP32 is AP-only, so test client power saving separately. |
+| TCP buffers, timeouts and frame ownership | Idle ICMP loss occurs without MJPEG writes. Larger socket buffers cannot explain that observation. The diagnostic returns buffers immediately. The viewer retains a buffer through its final write. Revisit queueing or socket tuning only with measured send delays and frame age. |
+
+#### OV3660 driver check
+
+The suggested `set_aec2(0)` may simply repeat the startup setting.
+The pinned OV3660 default table contains `0x3A00 = 0x3A`, which
+already clears the `0x04` night-mode bit. The gain-ceiling setter
+splits its argument across `0x3A18` and `0x3A19`. Passing `4` encodes
+`0x0004`, below the table's `0x00F8`. Treating it as a gain boost
+would be unjustified. These are compiled defaults. Read the registers
+after initialization and frame-size selection to establish live values.
+
+To reproduce the check, build the default viewer, use its `firmware.map`
+to identify the `ov3660.c.obj` sections, then inspect `firmware.elf`
+with `xtensa-esp32s3-elf-objdump -s` and `-d`. In the R14 rollback
+build the default table starts at `0x3fc985b6`, `set_aec2` at
+`0x420336c0` and `set_gainceiling` at `0x42033160`. Addresses can
+change on rebuild. Espressif's [OV3660 settings](https://github.com/espressif/esp32-camera/blob/master/sensors/private_include/ov3660_settings.h)
+and [sensor implementation](https://github.com/espressif/esp32-camera/blob/master/sensors/ov3660.c)
+provide source context. The local binary determines the pinned behavior.
 
 ## Bench setup and rollback
 
@@ -71,8 +170,8 @@ after toolchain changes.
 | Arduino loop | Core 1 |
 | Camera task stack / maximum DMA buffer | 2,048 / 32,768 bytes |
 
-These are compile-time settings. Actual interrupt placement, bus load and
-direct PSRAM DMA use remain unverified.
+These are compile-time settings. Interrupt placement and bus load remain
+unverified. R11 checks the DMA path in the linked memory trial build.
 
 ### Repeatable conditions for new runs
 
@@ -419,6 +518,540 @@ settings. No streaming profile qualifies from these no-video trials.
 **Rollback verified on USB.** The default viewer 0.4.1-r7 was restored
 and reported a passing OV3660 VGA JPEG check, channel 11 and the viewer
 URL. Browser streaming was not retested.
+
+## R11 · 2026-12-22 · Resolution and framebuffer location
+
+[Three cold boots](COLLECTION.md#resolution-and-framebuffer-trials) of
+`camera-memory` v1 on the replacement GOOUUU v1.5 N16R8 / OV3660.
+Use A as the fresh VGA control for B, then B as the QVGA control for C.
+Same requested bench conditions as R10, TTL USB only, netbook, WPA2
+channel 1 and moving timer. No video sent. Direct sensor JPEG 12,
+20 MHz XCLK, one WHEN_EMPTY buffer. The logger reset each board boot
+after USB enumeration. Each initialization returned ESP_OK and the first
+nonempty frame confirmed dimensions and memory location.
+
+| Trial | Boot | Private log under `.pio/runs/` | Netbook | Off / idle / active ms |
+| --- | --- | --- | --- | --- |
+| A VGA PSRAM | `52c00cbf` | `memory-1-vga-psram-oyno3sng` | mem01.jsonl | 60003 / 60004 / 60000 |
+| B QVGA PSRAM | `cadd65ff` | `memory-2-qvga-psram-t4bq4spd` | mem02.jsonl | 60003 / 60003 / 60003 |
+| C QVGA DRAM | `16db84fb` | `memory-3-qvga-dram-bhrktu6r` | mem03.jsonl | 60001 / 60002 / 60002 |
+
+### Capture and allocation
+
+| Trial | Fresh | FPS | Max gap ms | JPEG bytes min / mean / max | Active max wake ms core 0 / 1 | Active minimum free / largest internal bytes |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| A | 831 | 13.85 | 108.043 | 7418 / 7434 / 7450 | 13 / 12 | 240556 / 225268 |
+| B | 832 | 13.87 | 108.053 | 2473 / 2485 / 2498 | 14 / 11 | 235584 / 225268 |
+| C | 831 | 13.85 | 108.052 | 2495 / 2539 / 2566 | 13 / 11 | 222372 / 212980 |
+
+Every active window had 13–14 fresh frames. Each boot had one stale
+timestamp in its first active window and zero capture errors. All
+three completed without a reset or reported allocation failure.
+
+| Trial | Internal free before → after init | PSRAM free before → after | Largest DMA block before → after |
+| --- | --- | --- | --- |
+| A | 266288 → 246064 | 8369915 → 8308299 | 253940 → 237556 |
+| B | 266272 → 246096 | 8369915 → 8354379 | 253940 → 237556 |
+| C | 266284 → 230708 | 8369915 → 8369755 | 253940 → 221172 |
+
+The SDK DMA maximum was 32,768 bytes throughout. Checked the linked
+`camera-memory/firmware.elf` with `xtensa-esp32s3-elf-objdump -d` and
+`-s`. In this build `cam_config` sets the flag at offset 81 when XCLK
+equals 16 MHz (literal 0xff0bdc00 at 0x42002658 adds −16,000,000).
+At 20 MHz the branch at 0x42031717 skips per-frame DMA descriptors.
+All three use the separate DMA buffer path. The buffer pointer check
+verifies where the returned JPEG resides. No bus traffic was measured.
+A future 16 MHz trial may change both clock and driver behavior.
+
+### Netbook evidence
+
+Every file matched its serial boot, covered all phases and ended in done.
+HTTP times in ms include successful replies only. All failures were
+timeouts. Slow counts successful requests lasting at least one second.
+No ping command errors occurred. Keep uncertain samples separate.
+Wi-Fi association events were not independently logged.
+
+| Trial | Phase | HTTP attempts | Timeouts | Slow | Median / p95 / max ms | Pings lost / sent | Loss % |
+| --- | --- | ---: | ---: | ---: | --- | --- | ---: |
+| A | off | 239 | 0 | 0 | 9.54 / 11.39 / 14.78 | 0 / 59 | 0.0 |
+| A | idle | 136 | 9 | 5 | 107.11 / 764.41 / 1491.39 | 8 / 51 | 15.69 |
+| A | active | 206 | 3 | 0 | 26.95 / 126.23 / 591.83 | 2 / 56 | 3.57 |
+| A | transition | 4 | 0 | 0 | 22.81 / 41.17 / 41.17 | 0 / 1 | 0.0 |
+| A | uncertain | 1 | 1 | 0 | — | 1 / 2 | 50.0 |
+| B | off | 239 | 0 | 0 | 9.48 / 11.07 / 13.37 | 0 / 59 | 0.0 |
+| B | idle | 82 | 7 | 2 | 161.5 / 784.15 / 1181.57 | 5 / 31 | 16.13 |
+| B | active | 164 | 4 | 1 | 56.72 / 373.73 / 1831.14 | 3 / 47 | 6.38 |
+| B | transition | 4 | 0 | 0 | 12.85 / 54.02 / 54.02 | 0 / 1 | 0.0 |
+| B | uncertain | 14 | 14 | 0 | — | 11 / 21 | 52.38 |
+| C | off | 239 | 0 | 0 | 9.62 / 11.66 / 13.72 | 0 / 59 | 0.0 |
+| C | idle | 76 | 17 | 3 | 291.73 / 1307.7 / 1496.72 | 11 / 43 | 25.58 |
+| C | active | 46 | 20 | 3 | 456.51 / 1162.03 / 1515.01 | 17 / 35 | 48.57 |
+| C | transition | 3 | 0 | 1 | 17.31 / 1771.29 / 1771.29 | 0 / 0 | — |
+| C | uncertain | 4 | 4 | 0 | — | 5 / 13 | 38.46 |
+
+### Decision
+
+All three passed the measured off checks and failed first in initialized
+idle. All failed again during active capture. A → B cut mean JPEG size
+by 67% with virtually unchanged frame cadence. B → C moved the buffer
+into internal memory and reduced internal headroom. Active p95 rose
+from 374 to 1162 ms with 20 timeouts in C. One boot per setting suffices
+to reject these runs under the screening criteria. The fixed order and
+run variability prevent attributing the worsening to DRAM itself.
+
+Neither change resolved the stalls. No candidate advances to video.
+For task 3.3 compare B with 16 MHz and check the DMA path again.
+USB rollback verified viewer 0.4.1-r7, OV3660 JPEG 640×480 PASS,
+channel 11 and the viewer URL. Streaming and power remain unqualified.
+
+## R12 · 2026-12-22 · Clock and JPEG settings
+
+[Five cold boots](COLLECTION.md#clock-and-jpeg-quality-trials) on the
+replacement GOOUUU v1.5 N16R8 / OV3660 with `camera-memory` v2,
+TTL USB only, netbook on WPA2 channel 1, one PSRAM buffer and WHEN_EMPTY.
+Requested a fixed moving timer, placement and lighting. No video sent.
+Compare within this session because B's mean frame size was 6,014 bytes
+versus 2,485 in R11. Scene equivalence across sessions is uncertain.
+
+- **Clock** — QVGA JPEG 12 at 20 MHz (B) versus 16 MHz (D).
+- **Quality** — VGA 20 MHz at JPEG 12 (A), 15 (E15) and 20 (E20).
+  The second step tests whether the smaller payload at 15 continues
+  to shrink and whether that helps network response.
+
+All five reported ESP_OK and reached done without a reset.
+The driver returned the expected dimensions and PSRAM pointer on
+the first nonempty buffer for B, A, E15 and E20. D returned none.
+
+| Trial | Boot | USB log in `.pio/runs/` | Netbook | Off / idle / active ms |
+| --- | --- | --- | --- | --- |
+| B | 4f7a4469 | tuning-1-qvga-psram-ef1c8760 | tune01.jsonl | 60003 / 60003 / 60002 |
+| D | b2138919 | tuning-2-qvga-16mhz-_2vk14fp | tune02.jsonl | 60004 / 60002 / 60000 |
+| A | 71df0c8f | tuning-3-vga-psram-tre54be3 | tune03.jsonl | 60004 / 60004 / 60002 |
+| E15 | 8201c007 | tuning-4-vga-jpeg15-rls7b6kx | tune04.jsonl | 60001 / 60000 / 60000 |
+| E20 | 0002503f | tuning-5-vga-jpeg20-x9jtj6ri | tune05.jsonl | 60002 / 60000 / 60003 |
+
+### Active capture
+
+Each run has 60 one-second windows per phase. Wake and heap extrema
+below cover active capture. JPEG lengths describe nonempty buffers with
+advancing timestamps. No decoder checked image integrity or obstacle
+detail. Those checks require image samples and remain pending.
+
+| Trial | Fresh | FPS | Fresh per window | Max gap ms | JPEG bytes min / mean / max | Stale / errors | Max wake ms cores 0 / 1 | Min free / largest internal bytes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B | 832 | 13.866 | 13–14 | 108.033 | 5970 / 6014 / 6059 | 1 / 0 | 12 / 11 | 241944 / 229364 |
+| D | 0 | 0.0 | 0–0 | 60000.0 | — | 0 / 12 | 13 / 11 | 257364 / 245748 |
+| A | 826 | 13.766 | 13–14 | 136.699 | 16014 / 17168 / 17295 | 1 / 0 | 12 / 11 | 240856 / 229364 |
+| E15 | 823 | 13.717 | 12–14 | 144.084 | 15477 / 15623 / 32984 | 1 / 0 | 13 / 11 | 230996 / 221172 |
+| E20 | 73 | 1.217 | 0–4 | 10711.991 | 13154 / 46676 / 59352 | 1 / 1 | 13 / 11 | 241108 / 229364 |
+
+**Clock and DMA.** The v2 linked ELF confirms the same clock-dependent
+driver behavior as R11. In `cam_config`, XCLK plus the −16,000,000
+literal at 0x4200267c controls the flag stored at 0x42031658.
+At 16 MHz the branch at 0x42031807 falls through to per-frame DMA
+descriptors at 0x42031823. At 20 MHz it skips them and uses separate
+DMA storage. The largest DMA block stayed at 253,940 bytes across D
+initialization and fell from 253,940 to 237,556 for B. D logged 12
+capture errors across a full minute without fresh frames. Clock and
+DMA effects cannot be separated here. No direct bus measurement or
+specific driver failure diagnosis is available.
+
+**Quality.** E15 reduced mean bytes by 9% relative to A while losing
+0.05 FPS. The third active window had a 32,984-byte outlier. E20
+reversed the size trend with reported buffers averaging 46,676 bytes,
+24 empty windows, a 10.712 s maximum gap and a 3.236 s drain.
+Treat these lengths as a diagnostic anomaly until JPEG boundaries
+and decoding can be checked.
+
+### Netbook evidence
+
+Every file matched the expected boot and reached done with all phases
+covered. HTTP timings include successful replies only. Slow counts
+successful requests taking at least one second. Timeouts are included
+in failures. Uncertain samples stay separate. Association changes
+were not independently logged.
+
+| Trial | Phase | HTTP | Failed / timeout / slow | Median / p95 / max ms | Pings lost / sent | Loss % | Ping errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| B | off | 239 | 0 / 0 / 0 | 9.58 / 12.64 / 101.83 | 0 / 59 | 0.0 | 0 |
+| B | idle | 217 | 2 / 2 / 0 | 68.17 / 320.82 / 565.34 | 1 / 58 | 1.72 | 0 |
+| B | active | 239 | 0 / 0 / 0 | 47.01 / 117.07 / 325.03 | 0 / 59 | 0.0 | 0 |
+| B | transition | 3 | 0 / 0 / 0 | 24.06 / 28.81 / 28.81 | 0 / 1 | 0.0 | 0 |
+| B | uncertain | 0 | 0 / 0 / 0 | — | 0 / 3 | 0.0 | 0 |
+| D | off | 239 | 0 / 0 / 0 | 9.66 / 12.04 / 17.09 | 0 / 59 | 0.0 | 0 |
+| D | idle | 64 | 22 / 22 / 0 | 187.48 / 763.75 / 897.86 | 17 / 39 | 43.59 | 0 |
+| D | active | 178 | 7 / 7 / 2 | 117.9 / 307.7 / 1462.34 | 5 / 53 | 9.43 | 0 |
+| D | transition | 5 | 0 / 0 / 0 | 128.26 / 216.03 / 216.03 | 0 / 0 | — | 0 |
+| D | uncertain | 0 | 0 / 0 / 0 | — | 0 / 4 | 0.0 | 0 |
+| A | off | 239 | 0 / 0 / 0 | 9.62 / 12.49 / 19.8 | 0 / 59 | 0.0 | 0 |
+| A | idle | 145 | 8 / 8 / 2 | 175.52 / 506.76 / 1500.53 | 5 / 52 | 9.62 | 0 |
+| A | active | 131 | 12 / 12 / 2 | 124.38 / 664.32 / 1651.87 | 8 / 47 | 17.02 | 0 |
+| A | transition | 4 | 0 / 0 / 0 | 59.54 / 93.12 / 93.12 | 0 / 0 | — | 0 |
+| A | uncertain | 1 | 1 / 1 / 0 | — | 1 / 6 | 16.67 | 0 |
+| E15 | off | 239 | 0 / 0 / 0 | 9.77 / 12.59 / 19.25 | 0 / 59 | 0.0 | 0 |
+| E15 | idle | 67 | 14 / 14 / 3 | 249.34 / 1361.9 / 1711.38 | 8 / 34 | 23.53 | 0 |
+| E15 | active | 34 | 22 / 22 / 6 | 934.86 / 1664.69 / 1664.69 | 18 / 30 | 60.0 | 0 |
+| E15 | transition | 3 | 0 / 0 / 1 | 111.49 / 1405.92 / 1405.92 | 0 / 0 | — | 0 |
+| E15 | uncertain | 15 | 15 / 15 / 0 | — | 15 / 27 | 55.56 | 0 |
+| E20 | off | 239 | 0 / 0 / 0 | 9.62 / 11.88 / 19.55 | 0 / 59 | 0.0 | 0 |
+| E20 | idle | 100 | 9 / 9 / 2 | 197.5 / 940.93 / 1625.04 | 6 / 41 | 14.63 | 0 |
+| E20 | active | 115 | 9 / 9 / 4 | 126.01 / 701.46 / 1941.47 | 8 / 42 | 19.05 | 0 |
+| E20 | transition | 15 | 0 / 0 / 0 | 116.84 / 290.15 / 290.15 | 0 / 3 | 0.0 | 0 |
+| E20 | uncertain | 9 | 9 / 9 / 0 | — | 6 / 15 | 40.0 | 0 |
+
+### Decision
+
+All five passed the measured off checks and first failed at initialized
+idle. Active HTTP p95 rose from 117 to 308 ms in B → D while fresh
+capture stopped. In A → E15 → E20 it was 664 → 1665 → 701 ms.
+E15 lost 60% of active pings despite advancing frames every second.
+The smaller average payload did not restore network reliability.
+One cold boot per profile is enough to reject these runs for screening.
+Fixed order and variability between boots limit causal conclusions.
+
+**F deferred.** The [performance plan](PERFORMANCE_PLAN.md) calls for
+stable operation before comparing one versus two WHEN_EMPTY buffers
+and then two at LATEST. No profile met that prerequisite. R10 also
+changed initialization and quality, so it cannot isolate buffer count.
+No profile advances to video. Next, task 3.4 examines link loss,
+available retry evidence, driver errors and runtime during stalls.
+Viewer 0.4.1-r7 restored over TTL USB and verified by OV3660 VGA JPEG
+PASS, channel 11 and viewer URL. Live FPV and power remain unqualified.
+
+## R13 · 2026-12-22 · Link loss and task sampling
+
+**Prior evidence.** Matched the 15 completed R09–R12 USB boots with
+their netbook files, excluding the interrupted pair. Counts below pool
+assigned observations across different settings. They describe recurrence,
+not independent estimates of the effect of a particular setting.
+All 15 boots exceeded the HTTP p95 limit in both idle and active phases.
+
+| Phase | HTTP failures / attempts | Successful requests ≥1 s | Ping lost / sent |
+| --- | --- | --- | --- |
+| Off | 0 / 3585 | 0 | 0 / 885 |
+| Idle | 193 / 1359 | 39 | 142 / 587 |
+| Active | 144 / 1860 | 34 | 110 / 639 |
+
+**New test.** [Link and capture pause](COLLECTION.md#link-and-capture-pause),
+`camera-link` v1, boot `8cc39213`, private USB log
+`.pio/runs/link-1-pause-4kbtff70`. Replacement GOOUUU v1.5 N16R8,
+OV3660, TTL USB only, WPA2 channel 1, single netbook, same requested
+placement and moving timer. Direct VGA JPEG 12 at 20 MHz with one
+WHEN_EMPTY PSRAM buffer. No video sent. Compare initialized idle
+and active with the following pause on the same boot. After the last
+buffer return, cam_stop completed during a 37 ms drain. The sensor
+remained initialized. Phase order is fixed.
+
+### Board results
+
+The pinned SDK disables full FreeRTOS runtime accounting. Sampled
+interrupted task handles at 1 kHz per core. All named handles were found.
+Each phase had 60 windows. One station was present at every sample,
+zero disconnect events were recorded and the board reached done.
+RSSI is the AP's reading of the client. Tick shares are percentages.
+
+| Phase | Elapsed ms | RSSI min / median / max dBm | Idle task core 0 / 1 | Wi-Fi / TCP/IP / camera on core 0 | Max wake gap core 0 / 1 ms |
+| --- | ---: | --- | --- | --- | --- |
+| Off | 60002 | −57 / −51.5 / −47 | 96.05 / 98.33 | 2.122 / 1.768 / 0 | 12 / 11 |
+| Idle | 60004 | −51 / −48 / −47 | 98.74 / 99.55 | 0.722 / 0.473 / 0.013 | 12 / 11 |
+| Active | 60002 | −50 / −47 / −45 | 98.26 / 99.00 | 0.708 / 0.378 / 0.615 | 12 / 11 |
+| Paused | 60004 | −48 / −47 / −43 | 99.40 / 99.87 | 0.408 / 0.145 / 0 | 11 / 11 |
+
+All observed camera, Wi-Fi and TCP/IP task samples were on core 0.
+Camera samples fell from 369 active to zero paused. Periodic sampling
+can miss short work or align with periodic tasks. It cannot measure
+interrupt duration, prove hardware inactivity or establish exact CPU time.
+
+Capture yielded 595 fresh frames (9.92 FPS), one stale timestamp and
+zero counted acquisition errors. Five windows in the first seven seconds
+had no fresh frame. Maximum gap was 4,646.637 ms. Mean reported length
+was 20,855 bytes and maximum 56,472. No explicit camera overflow or
+driver error messages appeared in the retained USB logs. Error-level
+logging can omit warnings. R12 reported acquisition failures in D and
+E20, yet R11 had network failures with fresh frames every second.
+
+### First netbook file (partial)
+
+`link01.jsonl` matched 8cc39213 but ended at 210.064 s during the pause,
+without a terminal response or any link rows. Keep the observed failures
+and exclude this run from passes. For both tables the median, p95 and
+maximum cover successful responses only. Slow means at least one second.
+Uncertain samples remain separate.
+
+| Phase | HTTP | Failed / timeouts / slow | Median / p95 / max ms | Lost / sent | Loss % | Ping errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| off | 239 | 0 / 0 / 0 | 12.89 / 20.58 / 67.19 | 0 / 59 | 0.0 | 0 |
+| idle | 68 | 19 / 19 / 1 | 289.07 / 876.36 / 1992.77 | 15 / 41 | 36.59 | 0 |
+| active | 55 | 13 / 13 / 3 | 254.09 / 1124.56 / 1877.06 | 10 / 31 | 32.26 | 0 |
+| paused | 18 | 9 / 9 / 1 | 62.64 / 1576.18 / 1576.18 | 6 / 14 | 42.86 | 0 |
+| transition | 1 | 0 / 0 / 0 | 187.68 / 187.68 / 187.68 | 0 / 0 | — | 0 |
+| uncertain | 13 | 13 / 13 / 0 | — | 12 / 19 | 63.16 | 0 |
+
+### Repeat
+
+`camera-link` v2 adds a waiting-page marker for automatic link sampling
+and a 280 s netbook deadline with the updated collector. Boot
+`055f382c` in `.pio/runs/link-1-pause-fr55ekd6` used the same firmware
+settings and phase sequence. It reached done after a 72 ms drain and
+the full pause. No resets, driver overflow messages or disconnect events.
+One station was present in all 240 samples.
+
+| Phase | Elapsed ms | RSSI min / median / max dBm | Idle task core 0 / 1 | Wi-Fi / TCP/IP / camera on core 0 | Max wake gap core 0 / 1 ms |
+| --- | ---: | --- | --- | --- | --- |
+| Off | 60000 | −55 / −53 / −51 | 95.73 / 98.34 | 2.322 / 1.885 / 0 | 14 / 11 |
+| Idle | 60002 | −55 / −50 / −50 | 96.17 / 98.33 | 2.102 / 1.642 / 0.003 | 12 / 11 |
+| Active | 60004 | −51 / −51 / −50 | 95.54 / 97.69 | 2.017 / 1.708 / 0.658 | 12 / 11 |
+| Paused | 60001 | −67 / −50 / −50 | 96.54 / 98.52 | 1.953 / 1.457 / 0 | 13 / 11 |
+
+Active capture produced 606 fresh frames (10.10 FPS), 1–14 per second,
+one stale timestamp and no acquisition errors. Reported lengths ranged
+from 17,552 to 56,512 bytes with a 21,840-byte mean. A 1,260.632 ms
+maximum gap occurred despite fresh timestamps in each window. All
+395 active camera samples occurred on core 0. None
+appeared during pause.
+
+`link02.jsonl` matched the repeat and reached done with full coverage.
+
+| Phase | HTTP | Failed / timeouts / slow | Median / p95 / max ms | Lost / sent | Loss % | Ping errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| off | 239 | 0 / 0 / 0 | 14.05 / 22.99 / 80.51 | 0 / 59 | 0.0 | 0 |
+| idle | 238 | 0 / 0 / 0 | 38.67 / 106.38 / 227.75 | 0 / 60 | 0.0 | 0 |
+| active | 239 | 0 / 0 / 0 | 32.94 / 78.39 / 155.09 | 0 / 59 | 0.0 | 0 |
+| paused | 209 | 1 / 1 / 2 | 41.79 / 411.37 / 1511.26 | 2 / 57 | 3.51 | 0 |
+| transition | 3 | 0 / 0 / 0 | 14.12 / 21.03 / 21.03 | 0 / 0 | — | 0 |
+| uncertain | 0 | 0 / 0 / 0 | — | 0 / 4 | 0.0 | 0 |
+
+| Phase | Client signal median dBm | Bracketed samples / intervals | Client TX packets / reported retries / failed |
+| --- | ---: | --- | --- |
+| Off | −49 | 59 / 58 | 2022 / 0 / 0 |
+| Idle | −46 | 60 / 59 | 1760 / 0 / 0 |
+| Active | −46 | 59 / 58 | 1746 / 0 / 0 |
+| Paused | −46 | 59 / 58 | 1625 / 0 / 1 |
+
+All 241 station reads succeeded. The retry counter stayed at zero.
+Its driver coverage is unknown and AP retry counts are unavailable.
+Roughly 33 seconds into pause both signal readings weakened, reaching
+−67 dBm minima. Relative to the netbook start request, the HTTP timeout
+began at 213.95 s and lost pings at 214.26 and 231.29 s. The client
+TX failure count first advanced at 221.27 s. The teacher reported no
+movement. The timing supports a link disturbance in this interval.
+It cannot explain all stalls, especially the earlier boot's severe
+loss with steady AP signal. The first file has no client retry evidence.
+
+### Decision
+
+The repeat passed active network thresholds and had fresh frames each
+second. Idle p95 still exceeded 100 ms and the pause had loss and long
+requests. The partial first run had failures even before pausing.
+No remedy qualifies. Pausing does not reliably clear stalls and the
+sensor remains powered. These tests cannot distinguish local interference,
+sensor activity, power quality and short interrupt effects.
+
+Stop before isolated affinity builds. Shared core placement is confirmed
+by sampling, but high idle shares, bounded wake gaps, no logged overflow
+and stalls with zero paused camera task samples argue against sustained
+task contention. Revisit affinity if runtime or interrupt tracing shows
+contention correlated with stalls. Keep cache settings unchanged.
+Next assess task 3.5 against the repeat's slow capture and responsive
+active network. To investigate the link further, compare repeated
+fixed-position runs with capture paused versus sensor fully powered
+down, recording both ends' signal and loss.
+
+Restored the unmodified viewer 0.4.1-r7 after each trial and verified
+OV3660 VGA JPEG PASS, channel 11 and viewer URL over USB. Streaming,
+viewer acceptance and power qualification remain pending.
+
+## R14 · 2026-12-22 · Bright and dim scenes
+
+R13 captured only 10.10 FPS while the active network passed. Does
+lower illumination lengthen intervals between fresh frames?
+[Two cold boots](COLLECTION.md#bright-and-dim-comparison) of
+`camera-light` v1 used the replacement GOOUUU v1.5 N16R8 / OV3660,
+TTL USB only, one netbook on WPA2 channel 1 and a stopwatch video.
+Direct VGA JPEG 12, 20 MHz XCLK, one PSRAM buffer and WHEN_EMPTY
+stayed fixed. No exposure register changes or video transmission.
+
+| Scene | Boot | USB log under `.pio/runs/` | Netbook | Off / idle / active ms |
+| --- | --- | --- | --- | --- |
+| Bright | `ebbaf88c` | `light-1-bright-qm_b87in` | bright.jsonl | 60002 / 60003 / 60000 |
+| Dim | `10eac46b` | `light-2-dim-y5de6jfq` | dim.jsonl | 60001 / 60003 / 60003 |
+
+### Capture
+
+| Scene | Fresh | FPS | Intervals | Min / mean / max interval ms | Max gap ms | JPEG bytes min / mean / max | Max wake ms core 0 / 1 | Min free / largest internal bytes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bright | 828 | 13.80 | 827 | 71.777 / 72.428 / 108.055 | 108.508 | 13544 / 13632 / 13704 | 12 / 12 | 236520 / 221172 |
+| Dim | 767 | 12.78 | 766 | 71.816 / 78.196 / 288.215 | 288.215 | 14459 / 16326 / 56168 | 13 / 11 | 242064 / 233460 |
+
+Both USB logs reached done with no reset. All 60 active windows on
+each boot contained fresh frames. Each had one stale timestamp in the
+first window and zero acquisition errors. The interval totals were
+59,898,109 µs and 59,897,921 µs respectively. Counts exclude the
+initial wait and open gaps at window boundaries.
+
+The teacher turned off the room lights and dimmed the stopwatch
+display between runs. These changes are combined in the dim condition.
+Illuminance, integration time and gain were not measured.
+
+Across the first 40 active windows, bright and dim produced 552 and
+550 fresh frames with mean intervals of 72.43 and 72.63 ms. In the last
+20, bright produced 276 at 72.43 ms and dim produced 217 at 92.29 ms.
+Mean dim JPEG length rose from 14,828 to 20,121 bytes across the same
+split. The split was chosen after inspecting the logs.
+
+### Netbook results
+
+Successful HTTP response times exclude failures. Slow counts successful
+requests taking at least one second. Uncertain samples stay separate.
+Association events were not independently logged.
+
+| Scene | Phase | HTTP | Failed / timeouts / slow | Median / p95 / max ms | Lost / sent | Loss % | Ping errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| bright | off | 239 | 0 / 0 / 0 | 12.97 / 21.46 / 98.86 | 0 / 59 | 0.0 | 0 |
+| bright | idle | 137 | 10 / 10 / 1 | 135.74 / 362.8 / 1128.51 | 7 / 47 | 14.89 | 0 |
+| bright | active | 130 | 1 / 1 / 1 | 66.99 / 242.18 / 1648.28 | 1 / 34 | 2.94 | 0 |
+| bright | transition | 3 | 0 / 0 / 0 | 22.84 / 27.06 / 27.06 | 0 / 0 | — | 0 |
+| bright | uncertain | 14 | 14 / 14 / 0 | — / — / — | 8 / 19 | 42.11 | 0 |
+| dim | off | 239 | 0 / 0 / 0 | 14.49 / 26.84 / 192.23 | 0 / 59 | 0.0 | 0 |
+| dim | idle | 239 | 0 / 0 / 0 | 69.06 / 171.04 / 242.66 | 0 / 59 | 0.0 | 0 |
+| dim | active | 239 | 0 / 0 / 0 | 50.09 / 143.39 / 195.6 | 0 / 59 | 0.0 | 0 |
+| dim | transition | 3 | 0 / 0 / 0 | 20.55 / 52.9 / 52.9 | 0 / 0 | — | 0 |
+| dim | uncertain | 0 | 0 / 0 / 0 | — / — / — | 0 / 4 | 0.0 | 0 |
+
+### Decision
+
+Both netbook files matched the USB boots and reached done with all
+phases covered. Both passed the measured off checks and exceeded the
+100 ms HTTP p95 limit in idle and active. Dim had no failed HTTP
+requests or lost pings. For probes entirely within 161–180 seconds
+of the netbook start request, approximately the last 20 active seconds,
+all 76 dim HTTP probes succeeded (p95 149.65 ms) and all 19 pings
+returned. The board and netbook clocks were not synchronized.
+
+The dim run averaged 7.4% fewer fresh frames per second. The difference
+was concentrated late in the run as JPEG lengths increased. A single
+fixed-order pair with both room and display brightness changed cannot
+attribute this to integration time. Bright capture stayed steady even
+with network loss. Leave automatic exposure unchanged. Neither run
+qualifies as a remedy. Task 4.1 should review the available VGA profiles
+against the full screen before any channel 11 comparison.
+
+Restored viewer 0.4.1-r7 over TTL USB. Verified OV3660 VGA JPEG PASS,
+channel 11 and the viewer URL. Displayed FPS, live video delay and power
+qualification remain open.
+
+## VGA screening review
+
+**2026-12-22 · Investigation task 4.1.** No VGA profile advanced to
+three new cold boots or the channel 11 repeat. The
+[design](../../openspec/changes/investigate-esp32-s3-camera-network-performance/design.md)
+allows early stopping. Each complete channel 1 boot failed the
+initialized idle requirement of HTTP p95 below 100 ms. No tested
+profile passed all three phases even once.
+
+### Evidence from R09–R14
+
+Matched the USB logs in `.pio/runs/` to the netbook files by boot ID.
+Reproduce each network summary with `python3 scripts/collect.py report <name>.jsonl`.
+Included boots reached done on both sides with phase coverage and 60
+serial windows each for off, idle and active. Excluded the interrupted
+`pair02_partial` and the incomplete netbook record `link01`, plus four
+QVGA trials. Each row represents one boot. Different configurations
+and lighting conditions remain separate.
+
+All camera-off phases had zero HTTP failures, slow replies and lost
+pings. Idle and active cells give **p95 ms / HTTP failures / slow
+successes / lost pings**. Percentiles cover successful replies only.
+Slow means at least one second. R09–R14 retain denominators, uncertain
+samples and additional diagnostic phases. Empty counts active windows
+without fresh frames. Maximum gaps include open intervals.
+
+| Name | Boot | Off p95 ms | Idle | Active | Empty | Max gap ms |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| bright | ebbaf88c | 21.46 | 362.80 / 10 / 1 / 7 | 242.18 / 1 / 1 / 1 | 0 | 108.508 |
+| dim | 10eac46b | 26.84 | 171.04 / 0 / 0 / 0 | 143.39 / 0 / 0 / 0 | 0 | 288.215 |
+| link02 | 055f382c | 22.99 | 106.38 / 0 / 0 / 0 | 78.39 / 0 / 0 / 0 | 0 | 1260.632 |
+| mem01 | 52c00cbf | 11.39 | 764.41 / 9 / 5 / 8 | 126.23 / 3 / 0 / 2 | 0 | 108.043 |
+| pair01 | 14967199 | 11.66 | 438.71 / 8 / 3 / 7 | 391.66 / 4 / 1 / 2 | 0 | 91.475 |
+| pair02 | 892b7441 | 11.56 | 1846.63 / 26 / 3 / 23 | 1513.19 / 17 / 6 / 13 | 0 | 72.610 |
+| pair03 | 67db3184 | 11.28 | 1958.56 / 19 / 4 / 12 | 1652.57 / 23 / 2 / 15 | 0 | 72.321 |
+| pair04 | 4f042fb8 | 11.30 | 1611.46 / 10 / 2 / 7 | 359.96 / 2 / 2 / 2 | 0 | 101.536 |
+| pair05 | 3ac8f539 | 11.06 | 1849.76 / 23 / 5 / 17 | 573.39 / 15 / 2 / 13 | 0 | 72.218 |
+| pair06 | cfd958b0 | 12.76 | 408.07 / 5 / 2 / 4 | 122.36 / 0 / 0 / 0 | 0 | 72.220 |
+| run01 | ec25f9a2 | 11.34 | 1598.13 / 14 / 3 / 11 | 1915.92 / 6 / 3 / 4 | 0 | 141.118 |
+| tune03 | 71df0c8f | 12.49 | 506.76 / 8 / 2 / 5 | 664.32 / 12 / 2 / 8 | 0 | 136.699 |
+| tune04 | 8201c007 | 12.59 | 1361.90 / 14 / 3 / 8 | 1664.69 / 22 / 6 / 18 | 0 | 144.084 |
+| tune05 | 0002503f | 11.88 | 940.93 / 9 / 2 / 6 | 701.46 / 9 / 4 / 8 | 24 | 10711.991 |
+
+### Decision
+
+The closest result was R13 `link02` at VGA JPEG 12, 20 MHz, one PSRAM
+buffer and WHEN_EMPTY. Its active phase passed with 78.39 ms p95,
+no HTTP failures or slow replies, no ping loss and fresh frames in all
+60 windows. Idle p95 was 106.38 ms. Its 1,260.632 ms frame gap also
+shows how a visible delay could span parts of two populated windows.
+The extra pause phase had a timeout and two lost pings. R14 `dim`
+had no losses or failures but exceeded the p95 limit in idle and active.
+The faster two-buffer R10 runs all failed both latency checks.
+
+No board changes were made for this review. The channel 11 viewer
+startup check after R14 establishes only that the restored build booted.
+Channel 11 performance and live FPV acceptance remain unverified.
+
+## Live VGA assessment
+
+**2026-12-22 · Investigation task 4.2 · Blocked before streaming.**
+No new video run or firmware change. The first recurring failure was
+network response with the camera initialized and no frame consumer.
+All 14 complete channel 1 VGA boots exceeded the 100 ms idle HTTP p95
+target in the [screening review](#vga-screening-review). No setting
+demonstrated repeatable responsiveness across cold boots and on channel 11.
+
+The strongest active result, R13 boot `055f382c`, had 78.39 ms active
+HTTP p95 and no active ping loss. Idle p95 was 106.38 ms. The
+[earlier live tests](README.md#task-41-bench-notes) also recorded a
+stalled reference stream at 20 MHz and incomplete frames at 10 MHz.
+Those observations cannot supply a timed delivery comparison.
+
+| Measurement | Available evidence | Missing from a 60-second moving VGA run |
+| --- | --- | --- |
+| Capture | R13 acquired 606 fresh frames in 60.004 s (10.10 FPS) with a 1.261 s maximum gap and no video traffic. | Fresh FPS, gaps and frame age while sending |
+| Transmission | The diagnostic sent only probe responses. | Completed JPEG sends per second, payload bytes per second and per-frame write duration |
+| Netbook display | Earlier observations describe intermittent motion. | Independently counted displayed updates per second, freeze count and longest freeze |
+| Latency | HTTP probes timed small requests. | Glass-to-glass delay distribution and worst delay from a visible moving timer |
+
+The missing measurements remain unknown. To resume, identify a VGA
+profile with repeatable no-video results, recheck it on channel 11,
+then use the [netbook procedure](PERFORMANCE_PLAN.md#4-verify-on-the-netbook)
+to record capture, completed writes and displayed timer changes over the
+same minute. Viewer acceptance and power qualification remain pending.
+
+## Sender review
+
+**2026-12-22 · Investigation task 4.3.** Keep the current sender.
+The [performance plan](PERFORMANCE_PLAN.md#3-follow-the-failure) calls
+for comparing a bounded latest-frame handoff when stalls occur only
+during video writes. The [VGA screening review](#vga-screening-review)
+shows failures even with no frame consumer. In R09 (`run01.jsonl`,
+boot `ec25f9a2`), camera-off probes had zero timeouts and zero lost
+pings. Initialized idle had 14 timeouts in 24 HTTP requests and lost
+11 of 20 pings. Active capture without video also had six timeouts
+in 11 requests. A handoff cannot address the idle failure.
+
+[sendVideo](src/network.cpp) holds the single camera buffer while
+[sendJpeg](include/mjpeg.h) writes the multipart header, JPEG and
+trailer. It returns each acquired buffer once before continuing or
+exiting on a failed send, then clears the streaming flag on exit.
+The [native MJPEG test](test/test_mjpeg.cpp) passed for two successive
+parts and simulated failure at each write. This checks formatting and
+error propagation. Live disconnect recovery and frame age remain
+unverified.
+
+Slow writes could still add delay while streaming. Revisit the comparison
+if matched no-video trials stay responsive and [live measurements](#live-vga-assessment)
+isolate stalls to writes. Compare acquisition time, frame age, write
+duration and copy overhead. Drop superseded pending frames, retain each
+in-flight buffer through its final read and verify recovery on reconnect.
 
 ## Append one record per boot
 

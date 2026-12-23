@@ -1,7 +1,8 @@
 # ESP32-S3 FPV camera baseline
 
-See the [experiment journal](EXPERIMENT_JOURNAL.md) for camera stall measurements,
-open questions and the next controlled comparison.
+**FPV streaming remains unqualified.** The [investigation handoff](EXPERIMENT_JOURNAL.md#return-to-the-fpv-baseline)
+records the network failure before streaming, the [performance notes review](EXPERIMENT_JOURNAL.md#cameraperformancenotes-review)
+and the [next sensor standby test](EXPERIMENT_JOURNAL.md#next-test).
 
 ## Clean build
 

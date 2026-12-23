@@ -148,3 +148,146 @@ done. If interrupted, save the partial files and rerun the logger with
 `--first N` for the next needed run and use a fresh netbook filename.
 Follow the [rollback instructions](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer)
 when finished. The paired build needs an arm selection on each boot.
+
+## Resolution and framebuffer trials
+
+Use the same USB-only setup and netbook collector as above. From this
+experiment directory, close any other serial monitor and run on the USB host
+
+```sh
+~/.platformio/penv/bin/pio run -e camera-memory -t upload --upload-port /dev/ttyUSB0
+~/.platformio/penv/bin/python -u scripts/pair_log.py /dev/ttyUSB0 --memory
+```
+
+For each row disconnect TTL USB for three seconds, reconnect to the same
+port, rejoin the AP and run the listed command on the netbook. Keep the
+scene, distance, lighting and orientation fixed. Wait for the table and
+the board's done marker before disconnecting again.
+
+| Trial | Frame | Buffer | Netbook command |
+| --- | --- | --- | --- |
+| A | VGA | PSRAM | `python3 collect.py collect mem01.jsonl` |
+| B | QVGA | PSRAM | `python3 collect.py collect mem02.jsonl` |
+| C | QVGA | Internal DRAM | `python3 collect.py collect mem03.jsonl` |
+
+The logger selects one setting per boot before Wi-Fi starts. All three
+use direct initialization at the requested resolution, sensor JPEG 12,
+20 MHz XCLK, one WHEN_EMPTY buffer and channel 1. Each boot runs off,
+initialized idle and active capture for 60 seconds each without sending
+video. Match the boot ID in `.pio/runs/memory-*` with the netbook file.
+Check heap sizes before and after initialization, the first returned
+frame's dimensions and location, and all active windows. Preserve any
+initialization error with its heap evidence. A failed allocation leaves
+the trial unavailable. Resume interrupted runs with `--memory --first N`
+and a fresh filename. [Restore the viewer](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer)
+after testing.
+
+## Clock and JPEG quality trials
+
+Version 2 of `camera-memory` keeps the three memory profiles and adds
+clock and quality settings. Use the same cold-boot procedure and fixed
+scene as the [memory trials](#resolution-and-framebuffer-trials).
+Run these commands from the experiment directory on the USB host.
+
+```sh
+~/.platformio/penv/bin/pio run -e camera-memory -t upload --upload-port /dev/ttyUSB0
+~/.platformio/penv/bin/python -u scripts/pair_log.py /dev/ttyUSB0 --tuning
+```
+
+Run `python3 collect.py collect tune01.jsonl` on the netbook, substituting
+the filename below. Keep channel 1, one PSRAM buffer and WHEN_EMPTY.
+Compare within each group. The VGA control starts a new comparison.
+
+| File | Trial | Resolution | XCLK MHz | JPEG setting |
+| --- | --- | --- | ---: | ---: |
+| tune01.jsonl | B control | QVGA | 20 | 12 |
+| tune02.jsonl | D | QVGA | 16 | 12 |
+| tune03.jsonl | A control | VGA | 20 | 12 |
+| tune04.jsonl | E15 | VGA | 20 | 15 |
+| tune05.jsonl | E20 | VGA | 20 | 20 |
+
+Match boot IDs with `.pio/runs/tuning-*`. Check dimensions, placement,
+the DMA path in the linked driver and the number of fresh frames in
+each active window. Use `--tuning --first N` to resume with a fresh
+output filename. These trials send no images, so they cannot establish
+visual detail or delivered FPS. [Restore the viewer](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer)
+after collection.
+
+## Link and capture pause
+
+Copy the current [collect.py](scripts/collect.py) to the Linux netbook
+before joining the AP. Check for `iw` with `iw --version`. Missing
+station statistics leave the HTTP, ping and board measurements usable.
+Keep the same USB-only power, port, cable, scene, lighting and netbook
+position. From the experiment directory on the USB host run
+
+```sh
+~/.platformio/penv/bin/pio run -e camera-link -t upload --upload-port /dev/ttyUSB0
+~/.platformio/penv/bin/python -u scripts/pair_log.py /dev/ttyUSB0 --link
+```
+
+Disconnect TTL USB for three seconds and reconnect. Rejoin the AP and
+run `python3 collect.py collect link01.jsonl --link` on the netbook.
+The current collector also enables link sampling automatically upon
+seeing the camera-link v2 marker. Check for the initial "Link fields"
+line. Use a new name such as link02.jsonl for each repeat.
+Allow at least four minutes. Match the terminal boot with the private
+`.pio/runs/link-*` log. Use `python3 collect.py report link01.jsonl`
+to summarize offline. [Restore the viewer](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer)
+when finished.
+
+The VGA control adds a fourth 60 s phase after active capture. The
+consumer returns the last frame and calls the pinned driver's cam_stop
+before paused timing starts. The sensor stays initialized. The test ends
+while paused. Reboot before repeating. A successful stop call alone
+cannot prove electrical inactivity of the sensor or bus.
+
+- USB rows report the AP's station RSSI (0 means unavailable), association
+  count and cumulative disconnects. Tick counts on each core are ordered
+  idle task, Wi-Fi, TCP/IP, camera driver, other. Compare shares of observed
+  ticks. Sampling at 1 kHz misses work between ticks and may alias periodic
+  workloads. The wake probes measure scheduling gaps separately.
+- On Linux the collector identifies the 192.168.4.0/24 route and reads
+  numeric station fields with `iw` once per second. Signal is measured
+  from the client side. Retry, failed and packet counters describe client
+  transmissions. The report sums nondecreasing differences between
+  adjacent available samples bracketed by HTTP replies from the same
+  phase. Check interval counts before comparing totals. Missing fields
+  print as None. Counters do not measure AP transmit retries.
+
+## Bright and dim comparison
+
+Use the USB-only setup with the same cable, port, board position, scene,
+moving timer, netbook and distance for both boots. From the experiment
+directory on the USB host run
+
+```sh
+~/.platformio/penv/bin/pio run -e camera-light -t upload --upload-port /dev/ttyUSB0
+~/.platformio/penv/bin/python -u scripts/pair_log.py /dev/ttyUSB0 --light
+```
+
+Set the lighting before each boot and hold it steady for the full run.
+Disconnect TTL USB for three seconds, reconnect, join the AP and run
+the matching command on the netbook. Wait for the final table and board
+completion before changing the lighting.
+
+| Order | Scene | Netbook command |
+| --- | --- | --- |
+| 1 | Bright, evenly lit | `python3 collect.py collect bright.jsonl` |
+| 2 | Dim, scene still visible | `python3 collect.py collect dim.jsonl` |
+
+Record how the light changed. The labels reflect the operator's setup.
+The board uses identical settings and has no light meter. The standard
+off, idle and active phases each last 60 seconds. Match each netbook file
+to the boot ID in `.pio/runs/light-*`. Resume with `--light --first 2`
+and a new filename if interrupted before completing dim.
+
+Sum active `interval_sum_us` and divide by total `intervals` for the
+mean in microseconds. The count should equal fresh frames minus one
+when there are any fresh frames. Use min and max only from windows
+with completed intervals. The first fresh timestamp starts the series.
+Duplicate timestamps and empty reads do not restart it. The separate
+`max_gap_us` includes elapsed time at open boundaries. Compare JPEG
+lengths, missing frames and network response before interpreting a
+lighting effect. [Restore the viewer](EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer)
+after testing.
