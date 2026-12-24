@@ -2,8 +2,8 @@
 
 ## 1. Preserve native controls
 
-- [ ] 1.1 Verify reference hashes, runtime settings, saved viewer and rollback procedure. Review 2.1.4 teardown and the 2.2.0 fix against the S3 pin map and available instrumentation.
-- [ ] 1.2 Add an isolated USB-selected diagnostic using the pinned SoftAP and /hello examples. Check native linkage, original targets and missing or invalid credentials.
+- [x] 1.1 Verify reference hashes, runtime settings, saved viewer and rollback procedure. Review 2.1.4 teardown and the 2.2.0 fix against the S3 pin map and available instrumentation. [Control audit](../../../experiments/esp32-s3-fpv-camera-idf/reference/CLOCK_DIAGNOSTICS.md)
+- [x] 1.2 Add an isolated USB-selected diagnostic using the pinned SoftAP and /hello examples. Check native linkage, original targets and missing or invalid credentials.
 
 ## 2. Implement and test the diagnostic
 

@@ -5,8 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-build = Path("build")
 stage = sys.argv[1]
+build = Path("build-clock" if stage == "clock" else "build")
 
 
 def check(ok, name):
@@ -33,8 +33,21 @@ compiler = Path(project["c_compiler"])
 nm = compiler.with_name(compiler.name.removesuffix("gcc") + "nm")
 symbols = subprocess.check_output([nm, "--defined-only", build / project["app_elf"]], text=True)
 names = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+if stage == "clock":
+    import yaml
+
+    lock = yaml.safe_load(Path("dependencies.lock").read_text())
+    driver = lock["dependencies"]["espressif/esp32-camera"]["version"]
+    check(driver == "2.1.4", "camera driver pin")
+    image = (build / project["app_bin"]).read_bytes()
+    check(f"driver={driver} stage=5".encode() in image, "USB driver identity")
+    check(b"select=k profile=clock radio=off" in image, "USB selector")
+    check(config["ESP_CONSOLE_UART_NUM"] == 0 and config["ESP_CONSOLE_UART_BAUDRATE"] == 115200,
+          "TTL USB console")
+    check(not config["CAMERA_PSRAM_DMA"] and config["CAMERA_CORE0"], "camera defaults")
 streaming = stage in ("camera", "fixed")
 for symbol, expected in {
+    "start_clock_network": stage == "clock", "with_wifi_credentials": True,
     "esp_wifi_start": True, "httpd_start": stage != "ap", "hello_get_handler": stage != "ap",
     "jpg_stream_httpd_handler": streaming, "esp_camera_init": stage == "camera",
     "esp_camera_fb_get": stage == "camera", "_binary_fixed_jpg_start": stage == "fixed",

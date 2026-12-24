@@ -1,5 +1,9 @@
-idf_component_register(SRCS "reference.c" "../../main/credentials.c"
-    INCLUDE_DIRS "." "../../main" PRIV_REQUIRES esp_timer esp_event esp_netif nvs_flash esp_wifi esp_http_server esp_hw_support esp_psram)
+set(entry "reference.c")
+if(REFERENCE_STAGE STREQUAL "5")
+    set(entry "clock_diagnostic.c")
+endif()
+idf_component_register(SRCS "${entry}" "../../main/credentials.c"
+    INCLUDE_DIRS "." "../../main" PRIV_REQUIRES esp_timer esp_event esp_netif nvs_flash esp_wifi esp_http_server esp_hw_support esp_psram esp_app_format)
 # Recheck even when the optional local file disappears between builds.
 idf_build_get_property(python PYTHON)
 set(settings "${CMAKE_CURRENT_BINARY_DIR}/wifi_settings.h")

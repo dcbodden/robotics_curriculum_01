@@ -1,6 +1,7 @@
 # Native Espressif reference trials
 
 See the [USB bench record](RESULTS.md) for image hashes and observations.
+For the separate USB-selected clock investigation, see [stage 5](CLOCK_DIAGNOSTICS.md#task-12--usb-selected-network-control).
 
 Use the same GOOUUU v1.5 N16R8 with OV3660, TTL USB only, external supply disconnected. Leave the netbook, Wi-Fi power saving, cable, placement, scene and lighting unchanged. Keep other devices off the AP.
 

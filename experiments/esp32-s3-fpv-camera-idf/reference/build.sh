@@ -11,11 +11,16 @@ for stage in "$@"; do
         http) number=2 ;;
         camera) number=3 ;;
         fixed) number=4 ;;
+        clock) number=5 ;;
         *) exit 2 ;;
     esac
-    idf.py -B build -DSDKCONFIG="$PWD/build/sdkconfig.ref" -DREFERENCE_STAGE="$number" build
+    out=build
+    if [[ "$stage" == clock ]]; then out=build-clock; fi
+    idf.py -B "$out" -DSDKCONFIG="$PWD/$out/sdkconfig.ref" -DREFERENCE_STAGE="$number" build
     python verify.py "$stage"
-    mkdir -p "build-$stage"
-    (cd build && cp --parents bootloader/bootloader.bin partition_table/partition-table.bin ota_data_initial.bin rover_reference.{bin,elf} flash_args "../build-$stage/")
+    if [[ "$out" != "build-$stage" ]]; then
+        mkdir -p "build-$stage"
+        (cd "$out" && cp --parents bootloader/bootloader.bin partition_table/partition-table.bin ota_data_initial.bin rover_reference.{bin,elf} flash_args "../build-$stage/")
+    fi
     sha256sum "build-$stage/rover_reference.bin"
 done

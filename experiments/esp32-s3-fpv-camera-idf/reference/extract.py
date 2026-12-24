@@ -46,6 +46,6 @@ fence = chr(96) * 3
 stream = camera.split("### JPEG HTTP Stream", 1)[1].split(fence + "c\n", 1)[1].split("\n" + fence, 1)[0]
 out = Path(sys.argv[1]) / "examples.inc"
 content = (ap + "\n#if REFERENCE_STAGE >= 2\n" + hello + server +
-           "\n#endif\n#if REFERENCE_STAGE >= 3\n" + stream + "\n#endif\n")
+           "\n#endif\n#if REFERENCE_STAGE == 3 || REFERENCE_STAGE == 4\n" + stream + "\n#endif\n")
 if not out.exists() or out.read_text() != content:
     out.write_text(content)
