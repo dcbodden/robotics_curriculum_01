@@ -10,6 +10,7 @@ typedef struct {
     void *handle;
     uint8_t *data;
     size_t length, width, height;
+    int64_t timestamp_us;
     bool jpeg, external;
 } probe_frame_t;
 
@@ -27,4 +28,5 @@ int board_decode(const probe_frame_t *frame, decoded_image_t *image);
 void board_return(void *handle);
 int board_camera_stop(void);
 
-bool camera_bringup(unsigned boot);
+bool viewer_camera_ready(unsigned boot);
+bool camera_bringup(unsigned boot, bool keep_running);

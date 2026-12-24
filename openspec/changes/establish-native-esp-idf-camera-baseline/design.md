@@ -50,3 +50,7 @@ If native qualifies, recommend it for the [FPV follow-up](../add-esp32-s3-fpv-ca
 ## Migration Plan
 
 Use the new experiment directory only. Verify independent builds and the [viewer rollback](../../../experiments/esp32-s3-fpv-camera-baseline/EXPERIMENT_JOURNAL.md#upload-and-restore-the-default-viewer) before bench trials. Restore the Arduino viewer after comparisons, verify its banner and page and record the last confirmed installed image. A later decision can promote the native build.
+
+### Wi-Fi-first troubleshooting control
+
+After the 0.4.1 camera-first viewer stalled during task 4.2, the teacher authorized an additional channel 11 mode. Bring up the AP and page first. Run the same camera check once on the first accepted stream request. Keep the sensor initialized for subsequent requests. Preserve the camera-first mode for matched runs. Report this startup-order test separately from the paired baseline.

@@ -40,7 +40,11 @@ def verify(build):
                                       text=True)
     for symbol in ("app_main", "camera_bringup", "esp_flash_get_physical_size",
                    "esp_camera_init", "esp32_camera_ov3660_init", "esp_camera_fb_return",
-                   "esp_jpeg_decode"):
+                   "esp_jpeg_decode", "start_camera_network", "esp_wifi_start",
+                   "esp_wifi_get_mode", "esp_wifi_get_channel", "esp_wifi_get_config",
+                   "httpd_start", "viewer_routes", "stream_frame", "httpd_req_async_handler_begin",
+                   "httpd_req_async_handler_complete", "diagnostic_routes", "advance", "record_sample",
+                   "esp_wifi_ap_get_sta_list"):
         require(any(line.endswith(" T " + symbol) for line in symbols.splitlines()), symbol)
     settings = {
         "ESP_DEFAULT_CPU_FREQ_MHZ": 240, "FREERTOS_HZ": 1000,
@@ -49,6 +53,8 @@ def verify(build):
         "ESP32S3_DATA_CACHE_LINE_SIZE": 32, "OV3660_SUPPORT": True,
         "CAMERA_CORE0": True, "CAMERA_TASK_STACK_SIZE": 2048,
         "CAMERA_DMA_BUFFER_SIZE_MAX": 32768, "CAMERA_PSRAM_DMA": False,
+        "HTTPD_MAX_REQ_HDR_LEN": 1024,
+        "ESP_WIFI_SOFTAP_SUPPORT": True, "LWIP_DHCPS": True,
         "ESP_WIFI_TASK_PINNED_TO_CORE_0": True, "LWIP_TCPIP_TASK_AFFINITY": 0,
     }
     for key, expected_value in settings.items():

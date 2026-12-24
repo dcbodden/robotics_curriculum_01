@@ -1,4 +1,6 @@
-idf_component_register(SRCS "main.c" "credentials.c" "bringup.c" INCLUDE_DIRS "." PRIV_REQUIRES spi_flash esp_psram esp_wifi esp_http_server esp_app_format)
+idf_component_register(SRCS "main.c" "credentials.c" "bringup.c" "network.c" "network_idf.c" "diagnostic.c" "diagnostic_idf.c"
+    "viewer_idf.c" "stream.c" EMBED_TXTFILES "viewer.html"
+    INCLUDE_DIRS "." PRIV_REQUIRES lwip esp_timer esp_event esp_netif nvs_flash spi_flash esp_psram esp_wifi esp_http_server esp_app_format)
 
 # Recheck even when the optional local file disappears between builds.
 idf_build_get_property(python PYTHON)

@@ -77,7 +77,7 @@ int main(void)
 {
     for (fault = OK; fault <= STOP_ERROR; ++fault) {
         starts = captures = returns = decodes = stops = 0;
-        bool passed = camera_bringup(fault);
+        bool passed = camera_bringup(fault, false);
         assert(passed == (fault == OK));
         assert(starts == (fault == OK || fault >= INIT_ERROR));
         assert(stops == (starts && fault != INIT_ERROR));
@@ -85,4 +85,12 @@ int main(void)
         assert(returns == (captures && fault != NO_FRAME));
         assert(decodes == (fault == OK || fault >= DECODE_ERROR));
     }
+    fault = OK;
+    starts = captures = returns = decodes = stops = 0;
+    assert(viewer_camera_ready(1));
+    assert(viewer_camera_ready(1));
+    assert(starts == 1 && returns == 1 && decodes == 1 && !stops);
+    fault = BAD_END;
+    starts = captures = returns = decodes = stops = 0;
+    assert(!camera_bringup(2, true) && returns == 1 && stops == 1);
 }

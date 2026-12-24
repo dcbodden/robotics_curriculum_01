@@ -5,3 +5,5 @@
 /sdkconfig
 /sdkconfig.old
 /wifi.local.json
+
+/runs/

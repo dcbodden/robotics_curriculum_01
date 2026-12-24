@@ -9,7 +9,11 @@
 #include "esp_system.h"
 #include "jpeg_decoder.h"
 #include "bringup.h"
-#include "credentials.h"
+#include "network.h"
+#include <fcntl.h>
+#include <unistd.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 int board_flash_size(uint32_t *bytes)
 {
@@ -52,6 +56,7 @@ probe_frame_t board_acquire(void)
     return (probe_frame_t){
         .handle = fb, .data = fb->buf, .length = fb->len,
         .width = fb->width, .height = fb->height,
+        .timestamp_us = (int64_t)fb->timestamp.tv_sec * 1000000 + fb->timestamp.tv_usec,
         .jpeg = fb->format == PIXFORMAT_JPEG,
         .external = fb->buf && esp_ptr_external_ram(fb->buf),
     };
@@ -84,18 +89,49 @@ int board_camera_stop(void)
     return esp_camera_deinit();
 }
 
-static void report_configured(const wifi_credentials_t *settings)
+static unsigned boot, channel;
+static bool wifi_first;
+
+static void start_network(const wifi_credentials_t *settings)
 {
-    (void)settings;
-    puts("stage=credentials status=valid radio=off");
+    if (channel == 11 && !wifi_first && !viewer_camera_ready(boot)) return;
+    if (!start_camera_network(boot, channel, settings) && channel == 11 && !wifi_first)
+        printf("boot=%08x camera_stop_rc=%d\n", boot, board_camera_stop());
+}
+
+static int select_mode(void)
+{
+    int selected = 'w';
+    const int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+    if (flags < 0 || fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) < 0) return selected;
+    puts("select=d|v|w|c timeout_ms=5000 default=w");
+    TickType_t start = xTaskGetTickCount();
+    while (xTaskGetTickCount() - start < pdMS_TO_TICKS(5000)) {
+        unsigned char key;
+        if (read(STDIN_FILENO, &key, 1) == 1 && (channel_for_key(key) || key == 'c')) {
+            selected = key;
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    fcntl(STDIN_FILENO, F_SETFL, flags);
+    return selected;
 }
 
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
-    unsigned boot = esp_random();
-    printf("firmware=%s version=%s idf=%s boot=%08x reset_reason=%d mode=bringup\n",
+    boot = esp_random();
+    printf("firmware=%s version=%s idf=%s boot=%08x reset_reason=%d\n",
            app->project_name, app->version, app->idf_ver, boot, (int)esp_reset_reason());
-    with_wifi_credentials(report_configured);
-    camera_bringup(boot);
+    int mode = select_mode();
+    channel = channel_for_key(mode);
+    wifi_first = mode == 'w';
+    if (channel) {
+        printf("boot=%08x mode=%s requested_channel=%u camera=off\n", boot, channel == 1 ? "diagnostic" : (wifi_first ? "wifi_first" : "viewer"), channel);
+        with_wifi_credentials(start_network);
+    } else {
+        printf("boot=%08x mode=bringup radio=off\n", boot);
+        camera_bringup(boot, false);
+    }
 }
