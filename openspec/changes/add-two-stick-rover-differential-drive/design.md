@@ -16,7 +16,7 @@ Create a standalone `experiments/esp32-rover-differential-drive/` PlatformIO tar
 
 ### Two vertical axes
 
-Map left Y to the motor connected to OUT1/OUT2 and right Y to the motor connected to OUT3/OUT4. Each uses the existing axis range, dead zone, sign convention, slew limit, PWM frequency, and command magnitude. Treat motor A/B as electrical identities until lead orientation is confirmed. Document per-side inversion flags after the physical left/right placement is known. Centering either stick coasts its motor. Horizontal axes do not steer. The rover target does not drive a servo.
+Map left Y to Motor A on OUT1/OUT2, which the teacher identifies as physically left. Map right Y to Motor B on OUT3/OUT4, physically right. Each uses the existing axis range, dead zone, sign convention, slew limit, PWM frequency, and command magnitude. Document per-side inversion flags after each motor's forward rotation is confirmed. Centering either stick coasts its motor. Horizontal axes do not steer. The rover target does not drive a servo.
 
 ### Driver wiring and safety
 
