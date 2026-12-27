@@ -1,6 +1,6 @@
 # Task 1.1 wiring check
 
-The existing [power architecture guide](../../../syllabus-and-teacher-materials/Explorations/PowerArchitecture.md) establishes the phase-1 electrical connections below. They are a documented baseline for inspection, not confirmation of the current physical wiring.
+The existing [power architecture guide](../../../../syllabus-and-teacher-materials/Explorations/PowerArchitecture.md) establishes the phase-1 electrical connections below. They are a documented baseline for inspection, not confirmation of the current physical wiring.
 
 | Connection | Documented phase-1 state | Differential-drive target |
 | --- | --- | --- |
