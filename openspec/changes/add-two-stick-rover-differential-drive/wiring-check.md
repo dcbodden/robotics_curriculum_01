@@ -16,22 +16,23 @@ The planned controller is the 30-pin DOIT ESP32-WROOM DevKit V1 used by Lesson 0
 ## Power-off inspection record
 
 - [x] The teacher reports the rover is powered off for this wiring change. A meter check at the board terminals was not reported.
-- [x] The teacher confirms GPIO32 and GPIO33 are available on the board and connected to IN3 and IN4 respectively.
+- [x] GPIO32 and GPIO33 are available on the board. Later inspection found their IN3/IN4 connections reversed; the teacher reports correcting them with power off.
 - [x] Identify which physical side Motor A occupies and which side Motor B occupies. Motor A is left and Motor B is right, as reported by the teacher. Keep the OUT1/OUT2 and OUT3/OUT4 identities attached to the specimens.
-- [ ] Record the lead colors at OUT1, OUT2, OUT3 and OUT4 and which shaft direction resulted from the earlier forward command, if known. Mark unknown if unobserved.
+- [x] The teacher confirms each stick-up command turns its assigned motor in the rover-forward direction. Lead colors and clockwise/counterclockwise shaft direction from a specified viewing end were not reported and are recorded as unknown.
 - [x] The teacher reports the GPIO26-to-IN3 and GPIO27-to-IN4 fan-out removed with power off. Continuity isolation was not reported.
-- [x] The teacher reports GPIO32 wired to IN3 and GPIO33 wired to IN4.
-- [ ] Check common logic ground and the existing nSLEEP connection. Leave the motor rail off for the first firmware output check.
+- [x] The teacher reports correcting GPIO32 to IN3 and GPIO33 to IN4 with power off and no cross-link. Instrumented continuity readings were not supplied.
+- [x] The teacher found the ESP32-to-driver logic ground unplugged during the combined-motor test and reports reconnecting it. Both motors now operate individually and together. GPIO13→EEP/nSLEEP was established in the prior phase-1 bench; post-fix instrumented continuity was not reported.
 
 | Field | Observed value |
 | --- | --- |
 | Physical side of Motor A | Left, teacher reported |
 | Physical side of Motor B | Right, teacher reported |
-| Motor A forward-command shaft direction | Pending observation |
-| Motor B forward-command shaft direction | Pending observation |
-| GPIO to IN3 | GPIO32, teacher reports physically connected |
-| GPIO to IN4 | GPIO33, teacher reports physically connected |
+| Motor A forward-command shaft direction | Physical rover-forward orientation on left stick-up, teacher confirmed; absolute rotation/lead colors unknown |
+| Motor B forward-command shaft direction | Physical rover-forward orientation on right stick-up, teacher confirmed; absolute rotation/lead colors unknown |
+| Firmware direction calibration | `kMotorADirectionInverted=false`, `kMotorBDirectionInverted=false`; both physically forward on stick-up, teacher confirmed |
+| GPIO to IN3 | GPIO32 after power-off correction, teacher reported |
+| GPIO to IN4 | GPIO33 after power-off correction, teacher reported |
 | Mirrored fan-out removed and isolated | Fan-out removed with power off, teacher reported. Continuity check unreported. |
-| Power-off verification | Teacher reports power off and motors without wheels. Terminal voltage measurement unreported. |
+| Power-off verification | Teacher reports power off and motors without wheels for rewiring. Driver VCC was later measured at 4 V at idle and with both sticks engaged. |
 
-Task 1.1 remains open for direction calibration, lead-color recording, and any desired continuity or terminal-voltage checks. The existing motor current measurements establish that both bridges operated during phase 1. They do not establish forward rotation. The currently installed Lesson 02 firmware configures only GPIO26 and GPIO27 as motor inputs before waking nSLEEP. Keep the motor rail off until firmware for all four inputs has been installed and its initial zero-output state verified.
+Task 1.1 is complete on the teacher's post-fix physical confirmation. The new rover firmware was uploaded and verified on the ESP32-D0WD-V3 at `/dev/ttyUSB0` with the 4 V motor rail disconnected. Serial telemetry reported `actuator_ready:true`, both commanded and applied outputs zero, and both bridges coasting. Initial combined motion stalled with the logic ground unplugged. After reconnecting it, the teacher confirmed Motor A and Motor B independently and together, in both directions, with correct physical orientation and proportional drive. Lead colors and post-fix instrumented continuity were not reported; these are recorded as unknown rather than inferred. Remaining bench safety observations belong to task 3.3.
